@@ -140,11 +140,16 @@ class Speaker:
         model = ChatterboxTurboTTS.from_local(folder, "cuda")
         model.prepare_conditionals(VOICE_SAMPLE, norm_loudness=False)  # the file is at the right volume already
 
+        # Only needed to learn the voice, and half a gigabyte of graphics memory. What stays is asked which card it is on.
+        model.s3gen.tokenizer = torch.nn.Linear(1, 1).cuda()
+        torch.cuda.empty_cache()
+
         def speak(text):
             torch.manual_seed(3)  # the same way of speaking every time
             return model.generate(text).numpy(), model.sr, VOICE_TONE
 
         speak("Yes?")  # the first time is slow
+        torch.cuda.empty_cache()
         return speak
 
     def _load_backup(self):

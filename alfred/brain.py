@@ -20,13 +20,15 @@ OLLAMA = "http://127.0.0.1:11434"
 MAX_STEPS = 10
 MAX_HISTORY = 20_000  # characters, so that it fits in num_ctx with the action list
 APPROVAL_SECONDS = 120
-KEEP = {"keep_alive": "30m", "options": {"num_ctx": 12288, "temperature": 0.2}}
+KEEP = {"keep_alive": "30m", "options": {"num_ctx": 12288, "temperature": 0.2, "top_k": 20, "top_p": 0.95, "presence_penalty": 1.5}}
 _http = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a proxy
 
 # The model keeps ending with these in spite of the prompt. Spoken, a question also opens the microphone for the answer.
 # A small model sometimes says it did something without calling an action.
 _DONE = r"(?:noted|recorded|logged|marked|saved|added|written|started|opened|closed|created|moved|deleted|sent|compressed|renamed|copied)"
-CLAIM = re.compile(rf"\bI(?:'ve|\u2019ve| have)?(?: just| now| also)? {_DONE}\b|\b(?:is|are|has been|have been)(?: now)? {_DONE}\b|\b{_DONE}[.!]", re.I)
+CLAIM = re.compile(rf"\bI(?:'ve|\u2019ve| have)?(?: just| now| also)? {_DONE}\b|(?:\b(?:is|are|has been|have been)|['\u2019]s)(?: now| already)? {_DONE}\b|\b{_DONE}[.!]"
+                   r"|\b(?:I(?:'ll|\u2019ll| will|'m going to| am going to)|let me)(?: now| just)? (?:note|record|log|mark|save|add|write|start|open|close|create|move|delete|send|compress|rename|copy)\b", re.I)
+QUESTION = re.compile(r"\W*(?:did|do|does|is|are|was|were|have|has|what|when|which|how|who|where|why)\b", re.I)  # "it is logged" can answer these
 NUDGE = "(From the app, not the user: you called no action, so nothing was done or saved. If the user asked for something or told you they did something, call the right action now. Otherwise answer without saying that you did anything.)"
 FILLER = re.compile(
     r"(?<=[.!?])\s+(?:is there (?:anything|something)|(?:do you (?:want|need) )?anything else|(?:how|what) (?:else )?(?:can|may) i "
@@ -69,21 +71,49 @@ def ensure_ollama():
     raise ModelError("The local model service (Ollama) did not start.")
 
 
+def _post(path, body, timeout):
+    request = urllib.request.Request(f"{OLLAMA}/api/{path}", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    return _http.open(request, timeout=timeout)
+
+
+_text_only = {}
+
+
+def text_only(model):
+    """The same model without its part for looking at pictures, which holds 1.1 GB of graphics memory for nothing.
+
+    The copy shares the big file with the original, so it takes no disk space and answers the same."""
+    if model not in _text_only:
+        name = model
+        try:
+            with _post("show", {"model": model}, 30) as response:
+                about = json.load(response)
+            if "vision" in about.get("capabilities", []):
+                copy = "alfred-text-" + re.sub(r"[^\w.-]", "-", model)
+                file = re.search(r"^FROM .*sha256-([0-9a-f]{64})\s*$", about["modelfile"], re.M)[1]
+                _post("create", {"model": copy, "files": {"model.gguf": f"sha256:{file}"}, "template": about["template"],
+                                 "renderer": about["renderer"], "parser": about["parser"], "stream": False}, 60).close()
+                with _post("show", {"model": copy}, 30) as response:
+                    able = json.load(response)["capabilities"]
+                if "tools" in able and "vision" not in able:
+                    name = copy
+        except (OSError, KeyError, TypeError, ValueError):
+            logging.exception("The AI is used with its picture part, which takes more memory")
+        _text_only[model] = name
+    return _text_only[model]
+
+
 def warm(model):
     """Load the model into the graphics card, so the first answer is not slow."""
     ensure_ollama()
-    body = json.dumps({"model": model} | KEEP).encode()
-    request = urllib.request.Request(f"{OLLAMA}/api/generate", body, {"Content-Type": "application/json"})
-    _http.open(request, timeout=300).close()
+    _post("generate", {"model": text_only(model)} | KEEP, 300).close()
 
 
 def chat(model, messages, tools):
     """Stream one model reply: yields the message part of each chunk."""
-    body = {"model": model, "messages": messages, "tools": tools, "think": False} | KEEP
-    request = urllib.request.Request(f"{OLLAMA}/api/chat", json.dumps(body).encode(),
-                                     {"Content-Type": "application/json"})
+    body = {"model": text_only(model), "messages": messages, "tools": tools, "think": False} | KEEP
     try:
-        with _http.open(request, timeout=180) as response:
+        with _post("chat", body, 180) as response:
             for line in response:
                 chunk = json.loads(line)
                 if "error" in chunk:
@@ -200,7 +230,7 @@ class Assistant:
                 return
             if not calls:
                 reply = FILLER.sub("", reply)
-                if not acted and CLAIM.search(reply):
+                if not acted and CLAIM.search(reply) and not QUESTION.match(text):
                     if not nudge:
                         nudge = [{"role": "assistant", "content": reply}, {"role": "user", "content": NUDGE}]
                         continue

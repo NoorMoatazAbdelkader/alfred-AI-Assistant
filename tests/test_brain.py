@@ -1,8 +1,11 @@
+import io
+import json
 import threading
 import time
 
 import pytest
 
+from alfred import brain
 from alfred.brain import FILLER, Assistant
 
 
@@ -116,3 +119,41 @@ def test_a_claim_without_an_action_is_sent_back(talk, home):
 @pytest.mark.parametrize("reply", ["Paris is the capital of France.", "Which prayer did you pray?", "You have had 500 ml today."])
 def test_ordinary_answers_are_left_alone(talk, reply):
     assert talk({"content": reply})[0].events[-2]["text"] == reply
+
+
+@pytest.mark.parametrize("text, reply, honest", [
+    ("I prayed Fajr", "I'll log your Fajr prayer now.", False), ("I had a glass of water", "That's already logged.", False),
+    ("Did I pray Fajr?", "Yes, Fajr is marked as done.", True), ("Tell me a story", "The ship sailed at dawn.", True)])
+def test_promises_count_as_claims(talk, text, reply, honest):
+    said = talk({"content": reply}, {"content": reply}, text=text)[0].events[-2]["text"]
+    assert (said == reply) is honest
+
+
+def ollama(monkeypatch, copy_able, fail=False):
+    """A pretend model service. Returns what was created."""
+    made = []
+
+    def post(path, body, timeout):
+        if fail:
+            raise OSError("down")
+        if path == "create":
+            made.append(body)
+        original = body["model"] == "big:9b"
+        return io.BytesIO(json.dumps({"capabilities": ["tools", "vision"] if original else copy_able, "template": "t", "renderer": "r", "parser": "p",
+                                      "modelfile": f"# x\nFROM C:\\blobs\\sha256-{'a' * 64}\nFROM C:\\blobs\\sha256-{'b' * 64}\n"}).encode())
+
+    monkeypatch.setattr(brain, "_post", post)
+    monkeypatch.setattr(brain, "_text_only", {})
+    return made
+
+
+def test_the_picture_part_is_left_out(monkeypatch):
+    made = ollama(monkeypatch, ["tools"])
+    assert brain.text_only("big:9b") == brain.text_only("big:9b") == "alfred-text-big-9b"
+    assert len(made) == 1 and made[0]["files"] == {"model.gguf": "sha256:" + "a" * 64}
+
+
+@pytest.mark.parametrize("able, fail", [(["completion"], False), (["tools", "vision"], False), ([], True)])
+def test_the_full_model_is_used_when_that_fails(monkeypatch, able, fail):
+    ollama(monkeypatch, able, fail)
+    assert brain.text_only("big:9b") == "big:9b"
