@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from jarvis.brain import FILLER, Assistant
+from alfred.brain import FILLER, Assistant
 
 
 def call(name, **args):

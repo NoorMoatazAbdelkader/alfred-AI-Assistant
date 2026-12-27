@@ -5,7 +5,7 @@ import threading
 import asyncssh
 import pytest
 
-from jarvis import actions, remote
+from alfred import actions, remote
 
 
 @pytest.fixture

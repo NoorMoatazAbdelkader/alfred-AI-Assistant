@@ -29,7 +29,7 @@ FILLER = re.compile(
     r"|would you like (?:to (?:know|hear|learn)|me to (?:explain|tell)|(?:some |any )?(?:more|help))|what would you like (?:me )?to do|let me know if|feel free to)"
     r"[^.!?]*[.!?]*\s*$", re.I)
 
-PROMPT = """You are Jarvis, a helpful assistant on the user's Windows PC. It is {now}.
+PROMPT = """You are Alfred, a helpful assistant on the user's Windows PC. It is {now}.
 The user's folder is {home}, with Desktop, Documents, Downloads, Pictures, Music and Videos in it.
 Rules:
 - Your replies are read aloud: answer in one or two sentences of at most 12 everyday words each, without markdown or brackets, unless asked for more.

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from jarvis import actions, windows
+from alfred import actions, windows
 
 
 class User:

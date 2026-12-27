@@ -61,7 +61,7 @@ def paint_microphone(painter, size, on):
 
 
 class Bubble(QWidget):
-    """Always on screen, so it is never a secret whether the microphone is open. Grows while Jarvis is busy."""
+    """Always on screen, so it is never a secret whether the microphone is open. Grows while Alfred is busy."""
 
     def __init__(self, on_click, menu):
         super().__init__(None, FLOATING)
@@ -70,7 +70,7 @@ class Bubble(QWidget):
         self._t, self._loud, self._radius, self._points = 0.0, 0.0, float(SMALL), BALL * 0.7
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setWindowTitle("Jarvis bubble")
+        self.setWindowTitle("Alfred bubble")
         self.resize(SIZE, SIZE)
         area = QApplication.primaryScreen().availableGeometry()
         self.move(area.right() - SIZE - 4, area.bottom() - SIZE - 4)
@@ -91,7 +91,7 @@ class Bubble(QWidget):
         self._level = level
 
     def _describe(self):
-        text = f"Jarvis, {NAMES[self._state]}. Microphone {'on' if self._mic else 'off'}"
+        text = f"Alfred, {NAMES[self._state]}. Microphone {'on' if self._mic else 'off'}"
         self.setToolTip(f"{text}. Click to open, right-click for more.")
         self.setAccessibleName(text)
         self.update()
@@ -158,7 +158,7 @@ class Card(QWidget):
         super().__init__(None, FLOATING)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setWindowTitle("Jarvis needs your approval")
+        self.setWindowTitle("Alfred needs your approval")
         self.setStyleSheet("""
             QFrame#card { background: #260806; border: 1px solid #ffc44d; border-radius: 10px }
             QPlainTextEdit { background: transparent; border: 0; color: #fff0d6; font: 10pt 'Segoe UI' }

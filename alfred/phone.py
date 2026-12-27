@@ -28,7 +28,7 @@ PAIR_SECONDS = 180
 PAIR_TRIES = 5
 MAX_UPLOAD = 4 * 1024**3
 PAGE = Path(__file__).with_name("phone.html")
-COOKIE = "__Host-jarvis"
+COOKIE = "__Host-alfred"
 
 
 def lan_address():
@@ -52,7 +52,7 @@ def certificate(address):
                 and cert.not_valid_after_utc > now + timedelta(days=7):
             return cert_file, key_file
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Jarvis on this home network")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Alfred on this home network")])
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
             .serial_number(x509.random_serial_number())
             .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=390))
@@ -148,8 +148,8 @@ class Phone:
             raise web.HTTPForbidden(text="Home network only")
         if request.host != f"{self.address}:{self.port}":  # stops other sites pointing a name at this address
             raise web.HTTPForbidden(text="Wrong address")
-        if request.method == "POST" and request.headers.get("X-Jarvis") != "1":  # other sites cannot set this
-            raise web.HTTPForbidden(text="Not from the Jarvis page")
+        if request.method == "POST" and request.headers.get("X-Alfred") != "1":  # other sites cannot set this
+            raise web.HTTPForbidden(text="Not from the Alfred page")
         if request.path not in ("/", "/api/pair") and not self._paired(request):
             raise web.HTTPUnauthorized(text="This phone is not paired")
         response = await handler(request)

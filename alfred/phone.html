@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#120303">
-<title>Jarvis</title>
+<title>Alfred</title>
 <style>
 :root{--a:#ffc44d;--b:#ff3a24;--tx:#fff0d6}*{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -37,7 +37,7 @@ const $=id=>document.getElementById(id);let after=0,run=0,ask=null,bubble=null;
 const NAMES={idle:'Ready',thinking:'Thinking',acting:'Working',waiting:'Needs your approval'};
 function line(text,cls){const e=document.createElement('div');e.className=cls||'';e.textContent=text;$('log').append(e);$('log').scrollTop=1e9;return e}
 function status(s){$('state').textContent=NAMES[s]||s;document.body.className=s==='waiting'?'ask':s==='idle'?'':'busy';$('stop').hidden=!['thinking','acting','waiting'].includes(s)}
-async function post(url,data){const form=data instanceof FormData;const r=await fetch(url,{method:'POST',headers:{'X-Jarvis':'1',...(form?{}:{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data||{})});if(!r.ok)throw Error(await r.text());return r.json()}
+async function post(url,data){const form=data instanceof FormData;const r=await fetch(url,{method:'POST',headers:{'X-Alfred':'1',...(form?{}:{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data||{})});if(!r.ok)throw Error(await r.text());return r.json()}
 function on(e){switch(e.kind){
 case'user':bubble=null;line((e.source==='Phone'?'':'On the PC: ')+e.text,'you');break;
 case'text':bubble??=line('');bubble.textContent+=e.text;$('log').scrollTop=1e9;break;

@@ -1,10 +1,10 @@
-"""Settings and private data, kept in ~/.jarvis (which the assistant's own file actions cannot reach)."""
+"""Settings and private data, kept in ~/.alfred (which the assistant's own file actions cannot reach)."""
 import copy
 import json
 import os
 from pathlib import Path
 
-DATA = Path.home() / ".jarvis"
+DATA = Path.home() / ".alfred"
 FILE = DATA / "settings.json"
 DEFAULTS = {
     "model": "qwen3.5:9b",

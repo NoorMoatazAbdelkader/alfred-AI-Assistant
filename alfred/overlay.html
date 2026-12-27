@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' qrc:; style-src 'unsafe-inline'; img-src data:">
-<title>Jarvis</title>
+<title>Alfred</title>
 <style>
 :root{--a:#ffc44d;--b:#ff3a24;--tx:#fff0d6}
 *{box-sizing:border-box}
@@ -46,7 +46,7 @@ input{font:inherit;height:40px;min-width:0;border-radius:4px;border:1px solid va
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="Hologram that changes shape with what Jarvis is doing"></canvas>
+<canvas id="c" role="img" aria-label="Hologram that changes shape with what Alfred is doing"></canvas>
 <div class="word" aria-live="polite"><div id="word">Starting</div><div id="sub">Loading voice and hearing</div></div>
 <div class="hud r"><b>Jobs</b><div class="list" id="jobs" tabindex="0" aria-label="Jobs"></div></div>
 <div class="tools">
@@ -63,7 +63,7 @@ input{font:inherit;height:40px;min-width:0;border-radius:4px;border:1px solid va
 </div>
 <div class="card panel" id="settings" role="dialog" aria-label="Settings" hidden>
 <h2>Settings</h2>
-<label><input type="checkbox" id="s-listen">Keep the microphone on and wake up when I say "Jarvis"</label>
+<label><input type="checkbox" id="s-listen">Keep the microphone on and wake up when I say "Alfred"</label>
 <label><input type="checkbox" id="s-speak">Speak replies aloud</label>
 <label>Home server, as name@address<input id="s-server" placeholder="sam@192.168.1.20" autocomplete="off"></label>
 <label>Server SSH port<input id="s-port" inputmode="numeric"></label>
@@ -115,7 +115,7 @@ const WORDS={starting:['Starting','Loading voice and hearing','ready'],idle:['Re
 listening:['Listening','Microphone on, speak now','voice'],heard:['One moment','Turning your words into text','thinking'],speaking:['Speaking','','voice']};
 function show(){
 const now=state==='waiting'?'waiting':voice!=='off'?voice:state,[w,s,f]=WORDS[now];shape=f;$('word').textContent=w;
-$('sub').textContent=now==='idle'?(micOpen?'Say "Jarvis", or type':'Microphone off. Type, or press Ctrl+Alt+Space'):s;
+$('sub').textContent=now==='idle'?(micOpen?'Say "Alfred", or type':'Microphone off. Type, or press Ctrl+Alt+Space'):s;
 $('mic').classList.toggle('on',voice==='listening');const busy=['thinking','acting','waiting'].includes(state)||voice==='speaking';$('stop').hidden=!busy;
 if(voice!=='listening'&&voice!=='speaking')level=0;
 clearTimeout(hideTimer);if(now==='idle')hideTimer=setTimeout(()=>{if(!$('cmd').value&&$('settings').hidden&&$('pairing').hidden)bridge.hide();else show()},20000);

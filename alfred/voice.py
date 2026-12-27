@@ -36,17 +36,17 @@ BACKUP_SPEED = 1.15
 VOICE_RATE = 48000  # what sound cards use, so Windows does not have to convert it
 # It is boomy, with a hole from 300 to 2000 Hz, which sounds like it is under water. Measured against four clear voices.
 BACKUP_TONE = ((90, 125, 200, 315, 2000, 3150, 5000, 8000, 9500), (-5, -5, -1, 5.5, 5.5, 2.5, 1.5, 1.5, 5))
-# The name as the speech model spells it in different accents: Jarvis, Javis, Jervis, Javas. It must start the sentence.
-WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu]'?(?:ss?|ce)\b\W*(.*)$", re.I | re.S)
+# The name as the speech model spells it in different accents: Alfred, Alford, Elfred, Alfredo. It must start the sentence.
+WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?[ae]l[ -]?f(?:re|or|er)[dt](?:o(?=\W*$))?\b\W*(.*)$", re.I | re.S)
 
 # Only these exact phrases, so "close the calculator" is still a normal command.
 CLOSE_WORDS = re.compile(
-    r"\W*(?:ok|okay|thanks|thank you)?\W*(?:close|closing|close (?:it|yourself|the window)|i'?m (?:all )?done|i am (?:all )?done"
-    r"|that'?s all|that is all|goodbye|bye)(?:\W+(?:now|jarvis|thanks|thank you))*\W*", re.I)
+    r"\W*(?:ok|okay|thanks|thank you)?\W*(?:closes?|closing|close (?:it|yourself|the window)|i'?m (?:all )?done|i am (?:all )?done"
+    r"|that'?s all|that is all|goodbye|bye)(?:\W+(?:now|alfred|thanks|thank you))*\W*", re.I)
 
 
 def command_after_name(text):
-    """'Hey Jarvis, open Spotify.' -> 'open Spotify.'; just the name -> ''; no name -> None."""
+    """'Hey Alfred, open Spotify.' -> 'open Spotify.'; just the name -> ''; no name -> None."""
     match = WAKE.match(text)
     return match[1].strip() if match else None
 
@@ -252,7 +252,7 @@ class Listener:
         self._open.set()
 
     def transcribe(self, audio):
-        # No hint text with the name in it: that made the model hear "Jarvis" in similar words.
+        # No hint text with the name in it: that made the model hear "Alfred" in similar words.
         parts, _ = self.load().transcribe(audio, language="en", beam_size=1, condition_on_previous_text=False)
         return " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.8).strip()
 

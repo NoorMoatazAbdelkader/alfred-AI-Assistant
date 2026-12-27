@@ -143,7 +143,7 @@ class App(QObject):
 
         self.view = QWebEngineView()
         self.view.setWindowFlags(FLOATING)
-        self.view.setWindowTitle("Jarvis")
+        self.view.setWindowTitle("Alfred")
         self.view.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.view.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
@@ -160,10 +160,10 @@ class App(QObject):
         self.view.load(QUrl.fromLocalFile(str(Path(__file__).with_name("overlay.html"))))
 
         self.menu = QMenu()
-        self.menu.addAction("Open Jarvis (Ctrl+Alt+J)", lambda: self.open(typing=True))
+        self.menu.addAction("Open Alfred (Ctrl+Alt+J)", lambda: self.open(typing=True))
         self._mute = self.menu.addAction("", self._toggle_mute)
         self.menu.addSeparator()
-        self.menu.addAction("Quit Jarvis", qt.quit)
+        self.menu.addAction("Quit Alfred", qt.quit)
         self.bubble = Bubble(lambda: self.open(typing=True), self.menu)
         self.bubble.show()
         self.card = Card(lambda allowed: self._question and self.assistant.answer(self._question[0], allowed))
@@ -255,7 +255,7 @@ class App(QObject):
             return
         if not self.settings["speak"]:
             if kind in ("reply", "error") and text:  # with the voice off, this is the only way to answer
-                self.tray.showMessage("Jarvis", text)
+                self.tray.showMessage("Alfred", text)
             return
         if kind == "approval":
             self.speaker.say("I need your approval for this.")
@@ -267,7 +267,7 @@ class App(QObject):
                 self.listener.talk_now()  # it asked something, so the answer does not need the name
 
     def _show_corner(self):
-        """The bubble shows what Jarvis is doing, and the card asks, unless the full window already does."""
+        """The bubble shows what Alfred is doing, and the card asks, unless the full window already does."""
         state = "waiting" if self._work == "waiting" else self._voice if self._voice != "off" else self._work
         self.bubble.set_state("idle" if self.is_open else state)
         if self._question and not self.is_open:
@@ -284,7 +284,7 @@ class App(QObject):
         paint_microphone(painter, 64, on)
         painter.end()
         self.tray.setIcon(QIcon(picture))
-        self.tray.setToolTip("Jarvis, microphone " + ("on" if on else "off"))
+        self.tray.setToolTip("Alfred, microphone " + ("on" if on else "off"))
         self._mute.setText("Turn the microphone off" if self.settings["listen"] else "Turn the microphone on")
 
     # --- commands ---
@@ -303,7 +303,7 @@ class App(QObject):
             self._send_to_page({"kind": "focus", "text": ""})
 
     def hide(self):
-        """Close the window. Jarvis keeps waiting next to the clock, and a running job carries on."""
+        """Close the window. Alfred keeps waiting next to the clock, and a running job carries on."""
         self.is_open = False
         self.view.hide()
         self._show_corner()
@@ -362,22 +362,22 @@ def main():
     sys.stderr = sys.stderr or open(os.devnull, "w")
     store.DATA.mkdir(exist_ok=True)
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s", handlers=[
-        RotatingFileHandler(store.DATA / "jarvis.log", maxBytes=500_000, backupCount=1, encoding="utf-8")])
+        RotatingFileHandler(store.DATA / "alfred.log", maxBytes=500_000, backupCount=1, encoding="utf-8")])
     sys.excepthook = lambda *error: logging.error("Unexpected error", exc_info=error)
     qt = QApplication(sys.argv)
-    qt.setApplicationName("Jarvis")
+    qt.setApplicationName("Alfred")
     qt.setQuitOnLastWindowClosed(False)
 
     # Started twice: show the one that is running and leave.
     other = QLocalSocket()
-    other.connectToServer("jarvis-overlay")
+    other.connectToServer("alfred-overlay")
     if other.waitForConnected(300):
         ctypes.windll.user32.AllowSetForegroundWindow(-1)
         other.disconnectFromServer()
         return
     server = QLocalServer()
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    server.listen("jarvis-overlay")
+    server.listen("alfred-overlay")
 
     app = App(qt)
     server.newConnection.connect(lambda: (server.nextPendingConnection().deleteLater(), app.open(typing=True)))

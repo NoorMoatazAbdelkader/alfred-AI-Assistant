@@ -1,20 +1,19 @@
 import numpy as np
 import pytest
 
-from jarvis.voice import BACKUP_TONE, CLOSE_WORDS, Speaker, clearer, command_after_name, speech_parts
+from alfred.voice import BACKUP_TONE, CLOSE_WORDS, Speaker, clearer, command_after_name, speech_parts
 
 
 @pytest.mark.parametrize("heard,command", [
-    ("Jarvis, open Spotify.", "open Spotify."), ("Hey Jarvis. What time is it?", "What time is it?"),
-    ("Jarvis.", ""), ("jarvis stop", "stop"), ("Okay, Jarvis", ""), ("Javis Open Spotify", "Open Spotify"), (" JAVAS", ""), ("Java's close.", "close."),
-    ("Java is a language", None), ("Jars of jam", None),
-    ("I watched a film about Jarvis.", None), ("Travis, come here", None), ("", None)])
+    ("Alfred, open Spotify.", "open Spotify."), ("Hey Alfred. What time is it?", "What time is it?"),
+    ("Alfred.", ""), ("alfred stop", "stop"), ("Okay, Alfred", ""), ("Alford Open Spotify", "Open Spotify"), (" ALFREDO", ""), ("Elfred, close.", "close."),
+    ("I watched a film about Alfred.", None), ("Alfredo sauce is great.", None), ("Wilfred, come here", None), ("Albert, come here", None), ("All friends are welcome", None), ("", None)])
 def test_name(heard, command):
     assert command_after_name(heard) == command
 
 
 @pytest.mark.parametrize("heard,closes", [
-    ("Close.", True), ("Closing", True), ("I'm done.", True), ("I am done", True), ("Okay, I'm done, thanks.", True), ("Close, Jarvis.", True),
+    ("Close.", True), ("Closing", True), ("Closes.", True), ("I'm done.", True), ("I am done", True), ("Okay, I'm done, thanks.", True), ("Close, Alfred.", True),
     ("Close the calculator.", False), ("I'm done with the report, zip it.", False), ("Closed", False), ("", False)])
 def test_closing_words(heard, closes):
     assert bool(CLOSE_WORDS.fullmatch(heard)) == closes
@@ -44,7 +43,7 @@ def test_backup_voice_takes_over(monkeypatch):
         raise RuntimeError("CUDA out of memory")
     tone = np.sin(np.arange(24000) / 20)
     monkeypatch.setattr(Speaker, "_load_backup", lambda self: lambda text: (tone, 24000, BACKUP_TONE))
-    monkeypatch.setattr(Speaker, "_load_voice", fails)  # no room when Jarvis starts
+    monkeypatch.setattr(Speaker, "_load_voice", fails)  # no room when Alfred starts
     assert len(Speaker(None).sound("Hello.")) > 40000
     monkeypatch.setattr(Speaker, "_load_voice", lambda self: fails)  # no room later on
     speaker = Speaker(None)

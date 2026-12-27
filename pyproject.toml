@@ -1,5 +1,5 @@
 [project]
-name = "jarvis"
+name = "alfred"
 version = "0.1.0"
 description = "A local voice and text assistant overlay for Windows"
 requires-python = ">=3.13,<3.14"

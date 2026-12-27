@@ -6,9 +6,9 @@ import urllib.request
 
 import pytest
 
-from jarvis import settings as store
-from jarvis.brain import Assistant
-from jarvis.phone import COOKIE, Phone, clean_name
+from alfred import settings as store
+from alfred.brain import Assistant
+from alfred.phone import COOKIE, Phone, clean_name
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def phone(home, tmp_path, monkeypatch):
 def call(phone, path, data=None, cookie="", **headers):
     if data is not None and not isinstance(data, bytes):
         data = json.dumps(data).encode()
-    headers = {"X-Jarvis": "1", "Content-Type": "application/json", "Cookie": cookie} | {
+    headers = {"X-Alfred": "1", "Content-Type": "application/json", "Cookie": cookie} | {
         k.replace("_", "-"): v for k, v in headers.items()}
     request = urllib.request.Request(f"https://127.0.0.1:{phone.port}{path}", data, headers)
     trust = ssl.create_default_context(cafile=store.DATA / "phone.crt")  # also proves the certificate fits
@@ -66,7 +66,7 @@ def test_a_code_works_once_and_guessing_locks_it(phone):
 
 def test_requests_from_other_sites_are_refused(phone):
     cookie = pair(phone)
-    assert call(phone, "/api/stop", {}, cookie, X_Jarvis="")[0] == 403
+    assert call(phone, "/api/stop", {}, cookie, X_Alfred="")[0] == 403
     assert call(phone, "/api/events", None, cookie, Host="evil.example:18765")[0] == 403
 
 

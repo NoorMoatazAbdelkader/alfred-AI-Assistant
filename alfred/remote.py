@@ -6,7 +6,7 @@ from datetime import datetime
 TARGET = re.compile(r"[A-Za-z0-9_][\w.-]*@[A-Za-z0-9][A-Za-z0-9.-]*", re.ASCII)
 OPTIONS = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=8",
            "-o", "ClearAllForwardings=yes"]
-INBOX = "jarvis-inbox"
+INBOX = "alfred-inbox"
 
 
 class RemoteError(Exception):

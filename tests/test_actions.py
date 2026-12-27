@@ -3,8 +3,8 @@ import zipfile
 
 import pytest
 
-from jarvis import actions, windows
-from jarvis.actions import Refused, safe_path
+from alfred import actions, windows
+from alfred.actions import Refused, safe_path
 
 
 # --- what the model may ask for ---
@@ -57,7 +57,7 @@ def test_a_junction_out_of_the_user_folder_is_refused(home, tmp_path):
 
 def test_the_app_cannot_change_itself():
     with pytest.raises(Refused):
-        safe_path(str(actions.PROJECT / "jarvis" / "actions.py"))
+        safe_path(str(actions.PROJECT / "alfred" / "actions.py"))
     with pytest.raises(Refused):
         actions._changeable(actions.PROJECT.parent)
 
