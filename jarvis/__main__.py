@@ -18,7 +18,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from . import remote, settings as store
-from .brain import Assistant
+from .brain import Assistant, ModelError, warm
 from .phone import Phone
 from .voice import Listener, Speaker
 
@@ -251,9 +251,23 @@ class App(QObject):
         step("Hearing", self.listener.load)
         if self.settings["phone_enabled"]:
             step("The phone page", self.phone.start)
+        self._send_state("Loading the AI into the graphics card")
+        step("The AI", lambda: warm(self.settings["model"]))
         self.assistant.emit("state", "idle")
         if self.settings["listen"]:
             self.listener.listen_for_name(True)
+
+    def _send_state(self, text):
+        self.happened.emit({"kind": "starting", "text": text})
+
+    def _warm_again(self):
+        """The AI leaves the graphics card after 30 quiet minutes; fetch it back while the user is still talking."""
+        def run():
+            try:
+                warm(self.settings["model"])
+            except (OSError, ModelError):
+                logging.exception("Loading the AI failed")  # the command itself will report it
+        threading.Thread(target=run, daemon=True).start()
 
     # --- events ---
 
@@ -280,6 +294,8 @@ class App(QObject):
             self._from_pc = event["source"] == "You"
         elif kind == "approval" or (kind == "voice" and text == "listening"):
             self.open(typing=False)
+            if kind == "voice":
+                self._warm_again()
         self._send_to_page(event)
         if not (self.settings["speak"] and self._from_pc):
             return

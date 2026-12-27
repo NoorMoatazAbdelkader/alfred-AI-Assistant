@@ -25,8 +25,8 @@ VOICE_HASHES = {
     "kokoro-v1.0.onnx": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
 VOICE_SPEED = 0.95
-# Spellings the speech model produces for the name. It must start the sentence.
-WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?(?:jarvis|jarvas|jervis|jarves|jarvus)\b\W*(.*)$", re.I | re.S)
+# The name as the speech model spells it in different accents: Jarvis, Javis, Jervis, Javas. It must start the sentence.
+WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu](?:ss?|ce)\b\W*(.*)$", re.I | re.S)
 
 
 def command_after_name(text):
@@ -152,8 +152,8 @@ class Listener:
         self._open.set()
 
     def transcribe(self, audio):
-        parts, _ = self.load().transcribe(audio, language="en", beam_size=1, condition_on_previous_text=False,
-                                          initial_prompt="Jarvis, open Spotify. Jarvis, zip the folder.")
+        # No hint text with the name in it: that made the model hear "Jarvis" in similar words.
+        parts, _ = self.load().transcribe(audio, language="en", beam_size=1, condition_on_previous_text=False)
         return " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.8).strip()
 
     @staticmethod

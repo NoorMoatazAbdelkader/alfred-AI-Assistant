@@ -19,6 +19,7 @@ OLLAMA = "http://127.0.0.1:11434"
 MAX_STEPS = 10
 MAX_HISTORY = 20_000  # characters, so that it fits in num_ctx with the action list
 APPROVAL_SECONDS = 120
+KEEP = {"keep_alive": "30m", "options": {"num_ctx": 12288, "temperature": 0.2}}
 _http = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a proxy
 
 PROMPT = """You are Jarvis, a helpful assistant on the user's Windows PC. It is {now}.
@@ -55,10 +56,17 @@ def ensure_ollama():
     raise ModelError("The local model service (Ollama) did not start.")
 
 
+def warm(model):
+    """Load the model into the graphics card, so the first answer is not slow."""
+    ensure_ollama()
+    body = json.dumps({"model": model} | KEEP).encode()
+    request = urllib.request.Request(f"{OLLAMA}/api/generate", body, {"Content-Type": "application/json"})
+    _http.open(request, timeout=300).close()
+
+
 def chat(model, messages, tools):
     """Stream one model reply: yields the message part of each chunk."""
-    body = {"model": model, "messages": messages, "tools": tools, "think": False, "keep_alive": "30m",
-            "options": {"num_ctx": 12288, "temperature": 0.2}}
+    body = {"model": model, "messages": messages, "tools": tools, "think": False} | KEEP
     request = urllib.request.Request(f"{OLLAMA}/api/chat", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
     try:

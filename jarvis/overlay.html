@@ -126,6 +126,7 @@ const clock=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit
 function on(e){
 switch(e.kind){
 case'state':state=e.text;break;
+case'starting':WORDS.starting[1]=e.text;break;
 case'voice':voice=e.text;break;
 case'level':level=e.level;return;
 case'mic':micOpen=e.open;break;

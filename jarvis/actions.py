@@ -5,6 +5,7 @@ import re
 import shutil
 import time
 import zipfile
+from collections import deque
 from pathlib import Path
 
 from . import remote, windows
@@ -146,12 +147,19 @@ def _size(path):
 def find_files(context, words, folder=""):
     root = safe_path(folder) if folder.strip() else HOME
     wanted, found, deadline = words.lower().split(), [], time.monotonic() + 15
-    note = ""
-    for current, folders, files in os.walk(root):
-        folders[:] = [d for d in folders if not _private(d) and d.lower() not in ("node_modules", "__pycache__")
-                      and os.path.join(current, d) != str(PROJECT)]
-        found += [os.path.join(current, n) for n in folders + files
-                  if not n.startswith(".") and all(w in n.lower() for w in wanted)]
+    folders, note = deque([root]), ""
+    while folders:  # nearest folders first, because that is where people keep things
+        try:
+            entries = list(os.scandir(folders.popleft()))
+        except OSError:
+            continue  # no permission, or just removed
+        for e in entries:
+            if _private(e.name) or e.path == str(PROJECT):
+                continue
+            if all(w in e.name.lower() for w in wanted):
+                found.append(e.path)
+            if e.is_dir(follow_symlinks=False) and not e.is_junction() and e.name not in ("node_modules", "__pycache__"):
+                folders.append(e.path)
         if len(found) >= 40 or time.monotonic() > deadline:
             note = "\n(The search stopped early; there may be more. Name a folder to narrow it.)"
             break
