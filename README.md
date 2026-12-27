@@ -24,7 +24,7 @@ This downloads about 14 GB and puts a **Alfred** icon on the desktop.
 | Turn the microphone off | Right-click the icon next to the clock |
 | Quit | Right-click the icon next to the clock, then **Quit Alfred** |
 
-Alfred is only on screen when you say his name, press a shortcut or give him a job. He leaves by himself when he is done, and you can drag him anywhere. The icon next to the clock is always there: **purple while the microphone is open**, dark and crossed out when it is off. Windows may keep it behind the ^ arrow; drag it out to see it all the time. Sound is checked on this PC and never saved or sent. Alfred does not listen while it is speaking.
+Alfred is only on screen when you say his name, press a shortcut or give him a job. He leaves by himself when he is done, and you can drag him anywhere. The icon next to the clock is always there: **bright blue while the microphone is open**, dark and crossed out when it is off. Windows may keep it behind the ^ arrow; drag it out to see it all the time. Sound is checked on this PC and never saved or sent. Alfred does not listen while it is speaking.
 
 It can find, list, read, open, move, rename, zip, unzip and delete files; open, switch, minimize, maximize and close apps; control music and volume; open a website; and send files to your server or phone.
 
@@ -40,7 +40,7 @@ What you ticked today is in `daily.json` in the `.alfred` folder in your user fo
 
 ## What it asks first
 
-Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. Alfred turns wine red, the rest of the screen goes dark, and you must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.
+Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. The rest of the screen goes dark, and you must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.
 
 ## Connect the home server
 

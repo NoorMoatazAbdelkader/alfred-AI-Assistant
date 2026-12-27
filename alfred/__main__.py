@@ -39,10 +39,10 @@ def paint_microphone(painter, on):
     """The microphone light next to the clock: bright when the microphone is open, dark and crossed out when not."""
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(1.6, 1.6)
-    painter.setPen(QPen(QColor("#d9c9ff" if on else "#8a1738"), 2))
-    painter.setBrush(QColor("#5b1ce7" if on else "#13080c"))
+    painter.setPen(QPen(QColor("#9cc7f0" if on else "#405f7d"), 2))
+    painter.setBrush(QColor("#105596" if on else "#030a1d"))
     painter.drawEllipse(QRectF(3, 3, 34, 34))
-    ink = QColor("#ffffff" if on else "#c9bddf")
+    ink = QColor("#ffffff" if on else "#b3c4d8")
     painter.setPen(QPen(ink, 2, c=Qt.PenCapStyle.RoundCap))
     painter.setBrush(ink)
     painter.drawRoundedRect(QRectF(17, 10, 6, 11), 3, 3)
@@ -50,7 +50,7 @@ def paint_microphone(painter, on):
     painter.drawArc(QRectF(13, 12, 14, 13), 180 * 16, 180 * 16)
     painter.drawLine(QPointF(20, 25), QPointF(20, 29))
     if not on:
-        painter.setPen(QPen(QColor("#ffc9d8"), 2.5, c=Qt.PenCapStyle.RoundCap))
+        painter.setPen(QPen(QColor("#e3ecf6"), 2.5, c=Qt.PenCapStyle.RoundCap))
         painter.drawLine(QPointF(11, 29), QPointF(29, 11))
 
 
@@ -232,7 +232,7 @@ class App(QObject):
         # Darkens everything else while a question waits. Clicks go straight through it.
         self.dim = QWidget(None, FLOATING | Qt.WindowType.WindowTransparentForInput)
         self.dim.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.dim.setStyleSheet("background: #05020a")
+        self.dim.setStyleSheet("background: #010208")
         self.dim.setWindowOpacity(0.6)
 
         self.menu = QMenu()

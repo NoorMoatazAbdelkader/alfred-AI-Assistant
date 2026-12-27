@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0219">
+<meta name="theme-color" content="#020619">
 <title>Alfred</title>
 <style>
-:root{--a:#d9c9ff;--b:#5b1ce7;--wine:#8a1738;--tx:#f6f0ff}*{box-sizing:border-box}
+:root{--a:#9cc7f0;--b:#105596;--petal:#405f7d;--tx:#eef4fb}*{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:linear-gradient(200deg,#170637,#0a0219 45%,#13080c 75%,#36101d);color:var(--tx);font:16px/24px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom))}
+body{background:linear-gradient(200deg,#081c38,#020619 45%,#030a1d 75%,#0b2340);color:var(--tx);font:16px/24px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--b)}
 #dot{width:16px;height:16px;border-radius:50%;background:var(--b);box-shadow:0 0 14px var(--b);flex:none}
-.busy #dot{animation:p 1s infinite alternate}.ask #dot{background:var(--wine);box-shadow:0 0 14px var(--wine)}@keyframes p{to{opacity:.35}}
+.busy #dot{animation:p 1s infinite alternate}.ask #dot{background:var(--petal);box-shadow:0 0 14px var(--petal)}@keyframes p{to{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.busy #dot{animation:none}}
 #state{color:var(--a);flex:1}
 #log{flex:1;overflow-y:auto;padding:12px 0}#log div{margin-bottom:12px;overflow-wrap:anywhere;white-space:pre-wrap}
-.you{color:var(--a)}.job{border-left:2px solid var(--b);padding-left:12px;font-size:15px}.bad{color:#ffc9d8}
+.you{color:var(--a)}.job{border-left:2px solid var(--b);padding-left:12px;font-size:15px}.bad{color:#e3ecf6}
 a.file{display:block;color:#fff;background:var(--b);border-radius:14px;padding:12px;text-decoration:none;margin-bottom:12px;overflow-wrap:anywhere}
-button,.pick{font:inherit;min-height:48px;border-radius:14px;border:1px solid var(--b);background:#170637;color:var(--tx);padding:0 16px;display:inline-grid;place-items:center}
-.yes{background:linear-gradient(90deg,#360d8a,#7331fd);color:#fff}#card .yes{background:linear-gradient(90deg,#8a1738,#5f0626);border-color:var(--wine)}#card #no{background:#13080c;border-color:var(--wine)}#card .row button{min-height:64px}
-input[type=text]{font:inherit;min-width:0;flex:1;height:48px;border-radius:14px;border:1px solid var(--wine);background:#13080c;color:var(--tx);padding:0 12px}
-.row{display:flex;gap:8px}#card{border:1px solid var(--wine);background:linear-gradient(90deg,#5f0626,#36101d);border-radius:20px;padding:16px;margin-bottom:12px;max-height:60dvh;overflow-y:auto}
+button,.pick{font:inherit;min-height:48px;border-radius:14px;border:1px solid var(--b);background:#081c38;color:var(--tx);padding:0 16px;display:inline-grid;place-items:center}
+.yes{background:linear-gradient(90deg,#0d3a6b,#1f67ab);color:#fff}#card .yes{background:linear-gradient(90deg,#405f7d,#213f5e);border-color:var(--petal)}#card #no{background:#030a1d;border-color:var(--petal)}#card .row button{min-height:64px}
+input[type=text]{font:inherit;min-width:0;flex:1;height:48px;border-radius:14px;border:1px solid var(--petal);background:#030a1d;color:var(--tx);padding:0 12px}
+.row{display:flex;gap:8px}#card{border:1px solid var(--petal);background:linear-gradient(90deg,#213f5e,#0b2340);border-radius:20px;padding:16px;margin-bottom:12px;max-height:60dvh;overflow-y:auto}
 #text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}#card .row button{flex:1}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px}.sr{position:absolute;opacity:0;width:1px;height:1px}[hidden]{display:none!important}
 .pick:focus-within{outline:2px solid var(--a)}
