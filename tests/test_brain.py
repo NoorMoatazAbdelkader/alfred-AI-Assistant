@@ -122,7 +122,7 @@ def test_ordinary_answers_are_left_alone(talk, reply):
 
 
 @pytest.mark.parametrize("text, reply, honest", [
-    ("I prayed Fajr", "I'll log your Fajr prayer now.", False), ("I had a glass of water", "That's already logged.", False),
+    ("I prayed Fajr", "I'll log your Fajr prayer now.", False), ("I had a glass of water", "That's already logged.", False), ("I prayed Asr", "You have logged your Asr prayer.", False),
     ("Did I pray Fajr?", "Yes, Fajr is marked as done.", True), ("Tell me a story", "The ship sailed at dawn.", True)])
 def test_promises_count_as_claims(talk, text, reply, honest):
     said = talk({"content": reply}, {"content": reply}, text=text)[0].events[-2]["text"]
