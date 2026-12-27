@@ -9,7 +9,7 @@ A voice and text assistant that floats over your Windows apps. The AI, the voice
 2. In this folder, run:
    `powershell -ExecutionPolicy Bypass -File setup.ps1`
 
-This downloads about 8 GB and puts a **Jarvis** icon on the desktop.
+This downloads about 14 GB and puts a **Jarvis** icon on the desktop.
 
 ## Use
 
@@ -55,6 +55,8 @@ Use the microphone on the phone's keyboard to dictate. Files you send from the p
 ## Good to know
 
 - Speech is English only.
+- With the AI and the voice, Jarvis uses about 10 GB of graphics memory. Quit him before a heavy game. If the voice finds no room, he uses a simpler backup voice until the next start.
+- The voice is `jarvis/voice.wav`, spoken by Chatterbox Turbo. The sample was made from a written description, not from a real person.
 - Games in exclusive full screen hide the overlay. Use borderless window mode.
 - The local AI can be wrong and knows nothing recent. The **Jobs** list shows what was really done.
 - Settings, models and the log are in `C:\Users\MH\.jarvis`. The log records errors, not your commands.

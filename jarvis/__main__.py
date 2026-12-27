@@ -2,6 +2,7 @@
 import ctypes
 import json
 import logging
+import os
 import re
 import sys
 import threading
@@ -357,6 +358,8 @@ class App(QObject):
 
 
 def main():
+    sys.stdout = sys.stdout or open(os.devnull, "w")  # pythonw has none, and the voice model prints its progress
+    sys.stderr = sys.stderr or open(os.devnull, "w")
     store.DATA.mkdir(exist_ok=True)
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s", handlers=[
         RotatingFileHandler(store.DATA / "jarvis.log", maxBytes=500_000, backupCount=1, encoding="utf-8")])

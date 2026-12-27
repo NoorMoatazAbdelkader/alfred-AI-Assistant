@@ -6,11 +6,14 @@ import re
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 import numpy as np
 import sounddevice
+import torch  # before faster_whisper, which brings a graphics library that torch cannot use
 from faster_whisper import WhisperModel
 from faster_whisper.vad import VadOptions, get_speech_timestamps
+from huggingface_hub import snapshot_download
 from kokoro_onnx import Kokoro
 
 from .settings import DATA
@@ -20,15 +23,19 @@ BLOCK = RATE // 5
 SILENCE_SECONDS = 0.8  # a pause this long ends a sentence
 MAX_SECONDS = 20
 WAIT_SECONDS = 8  # how long to wait for a command after "Yes?" or the talk key
-VOICE_FILES = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
-VOICE_HASHES = {
+VOICE_SAMPLE = Path(__file__).with_name("voice.wav")  # made from a written description, not a recording of a person
+VOICE_MODEL = {"repo_id": "ResembleAI/chatterbox-turbo", "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+               "allow_patterns": ["*.json", "*.txt", "ve.safetensors", "t3_turbo_v1.safetensors", "s3gen_meanflow.safetensors"]}
+VOICE_TONE = ((90, 2000, 3000, 4500, 9500), (0, 0, 2.5, 1.5, 1.5))  # Hz and dB: a little crisper
+# The backup voice runs on the processor, for when the graphics card has no room.
+BACKUP_FILES = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
+BACKUP_HASHES = {
     "kokoro-v1.0.onnx": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
-VOICE_SPEED = 1.15
+BACKUP_SPEED = 1.15
 VOICE_RATE = 48000  # what sound cards use, so Windows does not have to convert it
-# Hz and dB. The voice is boomy, with a hole from 300 to 2000 Hz, which sounds like it is under water. Measured against
-# four clear voices of the same model.
-VOICE_TONE = ((90, 125, 200, 315, 2000, 3150, 5000, 8000, 9500), (-5, -5, -1, 5.5, 5.5, 2.5, 1.5, 1.5, 5))
+# It is boomy, with a hole from 300 to 2000 Hz, which sounds like it is under water. Measured against four clear voices.
+BACKUP_TONE = ((90, 125, 200, 315, 2000, 3150, 5000, 8000, 9500), (-5, -5, -1, 5.5, 5.5, 2.5, 1.5, 1.5, 5))
 # The name as the speech model spells it in different accents: Jarvis, Javis, Jervis, Javas. It must start the sentence.
 WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu]'?(?:ss?|ce)\b\W*(.*)$", re.I | re.S)
 
@@ -59,13 +66,13 @@ def speech_parts(text):
     return parts
 
 
-def clearer(x, rate):
-    """The voice at VOICE_RATE with its tone corrected, and with the highs above 10 kHz that the model leaves out."""
+def clearer(x, rate, tone):
+    """The voice at VOICE_RATE with its tone corrected, and with the highs above 10 kHz that the models leave out."""
     size = len(x) * VOICE_RATE // rate
     hz = np.fft.rfftfreq(size, 1 / VOICE_RATE)
     sound = np.zeros(len(hz), complex)
     sound[:len(x) // 2] = np.fft.rfft(x)[:len(x) // 2]
-    sound *= 10 ** (np.interp(np.log(hz + 1), np.log(VOICE_TONE[0]), VOICE_TONE[1]) / 20)
+    sound *= 10 ** (np.interp(np.log(hz + 1), np.log(tone[0]), tone[1]) / 20)
     sound[hz >= 9500] = 0
     source = sound.copy()
     for shift, volume in ((4500, 0.4), (9000, 0.15)):  # copies of 5 to 9.5 kHz, quieter the higher they go
@@ -75,15 +82,15 @@ def clearer(x, rate):
     return np.fft.irfft(sound, size) * (VOICE_RATE / rate)
 
 
-def _voice_file(name):
+def _backup_file(name):
     """The path of a voice file, downloaded and checked the first time."""
     path = DATA / "models" / name
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
-        urllib.request.urlretrieve(VOICE_FILES + name, part)
+        urllib.request.urlretrieve(BACKUP_FILES + name, part)
         with open(part, "rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != VOICE_HASHES[name]:
+            if hashlib.file_digest(f, "sha256").hexdigest() != BACKUP_HASHES[name]:
                 part.unlink()
                 raise OSError(f"The download of {name} was damaged. Please try again.")
         part.replace(path)
@@ -98,29 +105,63 @@ class Speaker:
         self._on_change = on_change
         self._queue = queue.Queue()
         self._stop = threading.Event()
-        self._voice = None
+        self._voice, self._loading = None, threading.Lock()
         threading.Thread(target=self._run, daemon=True).start()
 
     def load(self):
-        if not self._voice:
-            self._voice = Kokoro(*(str(_voice_file(name)) for name in VOICE_HASHES))
-            # The tone of one voice with the livelier intonation of another.
-            self._style = self._voice.get_voice_style("bm_george").copy()
-            lively = self._voice.get_voice_style("am_fenrir")
-            self._style[..., 128:] = lively[..., 128:]
-            self._style[:18] = self._style[18]  # the styles meant for a single word sound flat and robotic
-        return self._voice
+        with self._loading:
+            if not self._voice:
+                try:
+                    self._voice = self._load_voice()
+                except Exception:
+                    logging.exception("The graphics card voice did not start, so the backup voice is used")
+                    self._voice = self._load_backup()
+
+    def _load_voice(self):
+        from chatterbox.tts_turbo import ChatterboxTurboTTS  # takes seconds, and the bubble should not wait for it
+        folder = DATA / "models" / "chatterbox-turbo"
+        if not (folder / "ready").exists():
+            snapshot_download(**VOICE_MODEL, local_dir=folder)
+            (folder / "ready").touch()
+        model = ChatterboxTurboTTS.from_local(folder, "cuda")
+        model.prepare_conditionals(VOICE_SAMPLE, norm_loudness=False)  # the file is at the right volume already
+
+        def speak(text):
+            torch.manual_seed(3)  # the same way of speaking every time
+            return model.generate(text).numpy(), model.sr, VOICE_TONE
+
+        speak("Yes?")  # the first time is slow
+        return speak
+
+    def _load_backup(self):
+        model = Kokoro(*(str(_backup_file(name)) for name in BACKUP_HASHES))
+        # The tone of one voice with the livelier intonation of another.
+        style = model.get_voice_style("bm_george").copy()
+        style[..., 128:] = model.get_voice_style("am_fenrir")[..., 128:]
+        style[:18] = style[18]  # the styles meant for a single word sound flat and robotic
+
+        def speak(text):
+            speed = BACKUP_SPEED if len(text) > 12 else 1.0
+            return *model.create(text, voice=style, speed=speed, lang="en-gb"), BACKUP_TONE
+
+        return speak
 
     def sound(self, text):
         """Samples at VOICE_RATE, ending in one natural pause."""
-        x, rate = self.load().create(text, voice=self._style, speed=VOICE_SPEED if len(text) > 12 else 1.0, lang="en-gb")
+        self.load()
+        try:
+            x, rate, tone = self._voice(text)
+        except RuntimeError:  # most likely a game took the graphics memory
+            logging.exception("The graphics card voice failed, so the backup voice is used until the next start")
+            self._voice = self._load_backup()
+            x, rate, tone = self._voice(text)
         x = np.asarray(x, "float32").ravel()
         loud = np.flatnonzero(np.abs(x) > 0.01 * np.abs(x).max())
         x = x[max(0, loud[0] - rate // 100):loud[-1] + rate // 20]
         pause = 0.2 if re.search(r"[.!?]\W*$", text) else 0.05  # hardly any in the middle of a sentence
         x = np.append(x, np.zeros(int(pause * rate) + len(x) % 2, "float32"))
         x = x[:len(x) // 2 * 2]
-        x = clearer(x, rate)
+        x = clearer(x, rate, tone)
         x *= 0.11 / np.sqrt(np.mean(x ** 2))
         return (x * min(1, 0.97 / np.abs(x).max())).astype("float32")
 
