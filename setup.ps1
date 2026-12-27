@@ -20,5 +20,6 @@ $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment
 $shortcut.TargetPath = "$PSScriptRoot\.venv\Scripts\pythonw.exe"
 $shortcut.Arguments = '-m alfred'
 $shortcut.WorkingDirectory = $PSScriptRoot
+$shortcut.IconLocation = "$PSScriptRoot\alfred\alfred.ico"
 $shortcut.Save()
 Write-Host 'Done. Start Alfred with the shortcut on your desktop.'
