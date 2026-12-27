@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120303">
+<title>Jarvis</title>
+<style>
+:root{--a:#ffc44d;--b:#ff3a24;--tx:#fff0d6}*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#120303;color:var(--tx);font:16px/24px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--b)}
+#dot{width:16px;height:16px;border-radius:50%;background:var(--b);box-shadow:0 0 14px var(--b);flex:none}
+.busy #dot{animation:p 1s infinite alternate}.ask #dot{background:var(--a);box-shadow:0 0 14px var(--a)}@keyframes p{to{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.busy #dot{animation:none}}
+#state{color:var(--a);flex:1}
+#log{flex:1;overflow-y:auto;padding:12px 0}#log div{margin-bottom:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.you{color:var(--a)}.job{border-left:2px solid var(--b);padding-left:12px;font-size:15px}.bad{color:#ff9d8c}
+a.file{display:block;color:#1c0d02;background:var(--a);border-radius:6px;padding:12px;text-decoration:none;margin-bottom:12px;overflow-wrap:anywhere}
+button,.pick{font:inherit;min-height:48px;border-radius:6px;border:1px solid var(--b);background:#260806;color:var(--tx);padding:0 16px;display:inline-grid;place-items:center}
+.yes{background:var(--a);color:#1c0d02;border-color:var(--a)}
+input[type=text]{font:inherit;min-width:0;flex:1;height:48px;border-radius:6px;border:1px solid var(--b);background:#1c0605;color:var(--tx);padding:0 12px}
+.row{display:flex;gap:8px}#card{border:1px solid var(--a);border-radius:8px;padding:16px;margin-bottom:12px;max-height:60dvh;overflow-y:auto}
+#text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}#card .row button{flex:1}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}.sr{position:absolute;opacity:0;width:1px;height:1px}[hidden]{display:none!important}
+.pick:focus-within{outline:2px solid var(--a)}
+</style>
+</head>
+<body>
+<header><span id="dot"></span><span id="state" aria-live="polite">Connecting</span><button id="stop" hidden>Stop</button></header>
+<main id="log" aria-label="Conversation"></main>
+<section id="card" role="alertdialog" aria-labelledby="text" hidden><div id="text"></div><div class="row"><button id="no">Do not allow</button><button class="yes" id="yes">Allow</button></div></section>
+<form id="pair" class="row" hidden><input type="text" id="code" aria-label="Code from the PC" placeholder="Code from the PC" autocapitalize="characters" autocomplete="off"><button class="yes">Connect</button></form>
+<form id="send" class="row" hidden><label class="pick" title="Send a file to the PC">File<input class="sr" type="file" id="file"></label><input type="text" id="cmd" aria-label="Command" placeholder="Command" autocomplete="off" enterkeyhint="send" maxlength="4000"><button class="yes">Send</button></form>
+<script>
+const $=id=>document.getElementById(id);let after=0,run=0,ask=null,bubble=null;
+const NAMES={idle:'Ready',thinking:'Thinking',acting:'Working',waiting:'Needs your approval'};
+function line(text,cls){const e=document.createElement('div');e.className=cls||'';e.textContent=text;$('log').append(e);$('log').scrollTop=1e9;return e}
+function status(s){$('state').textContent=NAMES[s]||s;document.body.className=s==='waiting'?'ask':s==='idle'?'':'busy';$('stop').hidden=!['thinking','acting','waiting'].includes(s)}
+async function post(url,data){const form=data instanceof FormData;const r=await fetch(url,{method:'POST',headers:{'X-Jarvis':'1',...(form?{}:{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data||{})});if(!r.ok)throw Error(await r.text());return r.json()}
+function on(e){switch(e.kind){
+case'user':bubble=null;line((e.source==='Phone'?'':'On the PC: ')+e.text,'you');break;
+case'text':bubble??=line('');bubble.textContent+=e.text;$('log').scrollTop=1e9;break;
+case'reply':bubble=null;break;
+case'done':bubble=null;line(e.text,'job');break;
+case'refused':bubble=null;line(e.text,'job bad');break;
+case'error':bubble=null;line(e.text,'bad');break;
+case'approval':ask=e.id;$('text').textContent=e.text;$('card').hidden=false;break;
+case'approval_done':ask=null;$('card').hidden=true;break;
+case'file':{const a=document.createElement('a');a.className='file';a.href='/api/file/'+encodeURIComponent(e.id);a.textContent='Download '+e.text;$('log').append(a);$('log').scrollTop=1e9}}}
+function unpaired(){status('Not connected');$('send').hidden=true;$('pair').hidden=false;$('card').hidden=true}
+async function loop(){for(;;){try{const r=await fetch('/api/events?after='+after);if(r.status===401)return unpaired();if(!r.ok)throw 0;const d=await r.json();
+if(run!==d.run){run=d.run;if(after){after=0;$('log').replaceChildren();bubble=null;continue}}
+$('pair').hidden=true;$('send').hidden=false;for(const e of d.events){after=e.n;on(e)}status(d.state)}catch{status('Cannot reach the PC, trying again');await new Promise(f=>setTimeout(f,2000))}}}
+async function pair(code){try{await post('/api/pair',{code});loop()}catch(e){unpaired();line(e.message,'bad')}}
+$('pair').onsubmit=e=>{e.preventDefault();pair($('code').value)};
+$('send').onsubmit=e=>{e.preventDefault();const v=$('cmd').value.trim();if(!v)return;$('cmd').value='';post('/api/command',{text:v}).catch(x=>line(x.message,'bad'))};
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const d=new FormData();d.append('file',f);const l=line('Sending '+f.name);try{await post('/api/upload',d);l.remove()}catch(e){l.textContent='Not sent: '+e.message;l.className='bad'}$('file').value=''};
+$('yes').onclick=()=>ask&&post('/api/answer',{id:ask,allowed:true});$('no').onclick=()=>ask&&post('/api/answer',{id:ask,allowed:false});$('stop').onclick=()=>post('/api/stop');
+const code=location.hash.slice(1);history.replaceState(null,'','/');code?pair(code):loop();
+</script>
+</body>
+</html>

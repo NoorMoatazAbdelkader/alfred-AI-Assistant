@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' qrc:; style-src 'unsafe-inline'; img-src data:">
+<title>Jarvis</title>
+<style>
+:root{--a:#ffc44d;--b:#ff3a24;--tx:#fff0d6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--tx);font:14px/20px Bahnschrift,"Segoe UI",sans-serif;user-select:none}
+/* A soft dark cloud behind the hologram, so it can be read over white apps. No visible edge. */
+body::before{content:'';position:absolute;inset:34px;border-radius:110px;background:rgba(10,2,2,.92);filter:blur(16px)}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.word{position:absolute;left:0;right:0;top:44px;text-align:center;pointer-events:none}
+#word{font-size:26px;line-height:32px;letter-spacing:.24em;padding-left:.24em;color:var(--a);text-shadow:0 0 18px var(--b)}
+#sub{font-size:13px}
+.hud{position:absolute;top:120px;width:216px;height:270px;display:flex;flex-direction:column}
+.hud b{font-weight:400;color:var(--a);border-bottom:1px solid var(--b);padding-bottom:4px;margin-bottom:8px}
+.l{left:72px;transform:perspective(600px) rotateY(12deg)}.r{right:72px;transform:perspective(600px) rotateY(-12deg)}
+.list{overflow-y:auto;flex:1;scrollbar-width:none;user-select:text}
+.list div{margin-bottom:10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.you{color:var(--a)}.bad{color:#ff9d8c}.time{font-size:12px;opacity:.75}
+.bot{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);width:460px}
+.card{background:rgba(40,6,4,.97);border:1px solid var(--a);clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);padding:14px 24px 18px;margin-bottom:12px}
+#ask{text-align:center}#asktext{white-space:pre-wrap;overflow-wrap:anywhere;max-height:170px;overflow-y:auto;margin-bottom:12px;user-select:text;font:13px/19px Consolas,monospace}
+button{font:inherit;color:var(--tx);background:rgba(20,4,2,.85);border:1px solid var(--b);border-radius:4px;height:40px;padding:0 18px;cursor:pointer}
+button:hover{border-color:var(--a)}
+.yes{background:var(--a);color:#1c0d02;border-color:var(--a)}
+.cmd{display:flex;gap:8px}
+input{font:inherit;height:40px;min-width:0;border-radius:4px;border:1px solid var(--b);background:rgba(10,2,2,.9);color:var(--tx);padding:0 12px}
+#cmd{flex:1}input::placeholder{color:#c9a08c}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.ic{width:40px;padding:0;display:grid;place-items:center;flex:none}
+.ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.on{background:var(--a);color:#1c0d02;border-color:var(--a)}
+.tools{position:absolute;top:44px;right:96px;display:flex;gap:6px}
+.tools .ic{width:34px;height:34px}
+.panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;max-height:560px;overflow-y:auto;margin:0}
+.panel h2{font-size:18px;font-weight:400;color:var(--a);margin:0 0 12px}
+.panel label{display:block;margin-bottom:12px}.panel label input:not([type=checkbox]){display:block;width:100%;margin-top:4px}
+.panel input[type=checkbox]{height:16px;width:16px;accent-color:var(--a);vertical-align:-3px;margin:0 8px 0 0}
+.end{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.phone{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.phone button{height:32px}
+#qr{display:block;margin:0 auto 12px;width:210px;background:#fff}#code{font:24px/32px Consolas,monospace;letter-spacing:.12em;color:var(--a);user-select:text}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Hologram that changes shape with what Jarvis is doing"></canvas>
+<div class="word" aria-live="polite"><div id="word">Starting</div><div id="sub">Loading voice and hearing</div></div>
+<div class="hud l"><b>Conversation</b><div class="list" id="talk" tabindex="0" aria-label="Conversation"></div></div>
+<div class="hud r"><b>Jobs</b><div class="list" id="jobs" tabindex="0" aria-label="Jobs"></div></div>
+<div class="tools">
+<button class="ic" id="gear" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+<button class="ic" id="pair" aria-label="Connect a phone" title="Connect a phone"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
+<button class="ic" id="hide" aria-label="Hide" title="Hide (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="bot">
+<div class="card" id="ask" role="alertdialog" aria-labelledby="asktext" hidden><div id="asktext"></div><button id="no">Do not allow</button> <button class="yes" id="yes">Allow</button></div>
+<div class="cmd"><button class="ic" id="mic" aria-label="Talk" title="Talk (Ctrl+Alt+Space)"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<input id="cmd" aria-label="Command" placeholder="Type a command" autocomplete="off" maxlength="4000">
+<button class="ic" id="go" aria-label="Send" title="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<button class="ic" id="stop" aria-label="Stop" title="Stop" hidden><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"/></svg></button></div>
+</div>
+<div class="card panel" id="settings" role="dialog" aria-label="Settings" hidden>
+<h2>Settings</h2>
+<label><input type="checkbox" id="s-listen">Keep the microphone on and wake up when I say "Jarvis"</label>
+<label><input type="checkbox" id="s-speak">Speak replies aloud</label>
+<label>Home server, as name@address<input id="s-server" placeholder="sam@192.168.1.20" autocomplete="off"></label>
+<label>Server SSH port<input id="s-port" inputmode="numeric"></label>
+<label><input type="checkbox" id="s-phone">Allow connected phones on my home network</label>
+<div id="phones"></div><div class="bad" id="s-error" aria-live="polite"></div>
+<div class="end"><button id="s-close">Close</button><button class="yes" id="s-save">Save</button></div>
+</div>
+<div class="card panel" id="pairing" role="dialog" aria-label="Connect a phone" style="text-align:center" hidden>
+<h2>Connect a phone</h2><img id="qr" alt="QR code for the phone page">
+<div>Scan with the phone's camera on the same Wi-Fi.<br>The phone will warn about the certificate: this is expected here. Check that the address is <span id="url"></span></div>
+<div id="code"></div><div class="time">Works once, for 3 minutes</div>
+<div class="end"><button id="p-close">Close</button></div>
+</div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* --- hologram --- */
+const cv=$('c'),g=cv.getContext('2d'),N=1500,TAU=Math.PI*2,R=Math.random,A=[255,196,77],B=[255,58,36];
+const P=Array.from({length:N},()=>[R()*400-200,R()*400-200,R()*400-200]),rnd=P.map(()=>R());
+const ramp=Array.from({length:12},(_,i)=>`rgb(${A.map((v,k)=>Math.round(B[k]+(v-B[k])*i/11))})`);
+const R1=i=>(Math.sin(i*91.7)*43758.5%1+1)%1;
+const FIB=P.map((_,i)=>{const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996;return[r*Math.cos(a),y,r*Math.sin(a)]});
+let shape='ready',t=0,level=0,lev=0,ry=0;
+const F={
+ready:i=>FIB[i].map(v=>v*96),
+voice:i=>{const p=FIB[i],k=84+lev*80*Math.pow(Math.abs(Math.sin(p[0]*5+t*3)*Math.cos(p[1]*6-t*2)*Math.sin(p[2]*4+t)),.7);return p.map(v=>v*k)},
+thinking:i=>{const u=i/N,a=u*14+(i%2?0:Math.PI)+t,w=i%9===0?rnd[i]*2-1:1;return[Math.cos(a)*56*w,(u-.5)*270,Math.sin(a)*56*w]},
+acting:i=>{if(i%6===0){const q=(rnd[i]+t*.35)%1;return[90+q*150,-60*q*Math.sin(q*3)+Math.sin(i)*6,Math.cos(i)*6]}const a=i/N*TAU*37,b=rnd[i]*TAU;return[(92+26*Math.cos(b))*Math.cos(a),26*Math.sin(b),(92+26*Math.cos(b))*Math.sin(a)]},
+waiting:i=>{const u=rnd[i];if(i%5===0)return u<.75?[(R1(i)-.5)*14,-46+u*84,0]:[(R1(i)-.5)*16,44+(u-.75)*56,0];const a=(i%6)*TAU/6+TAU/12,b=a+TAU/6,r=108-(i%3)*7;return[r*(Math.cos(a)*(1-u)+Math.cos(b)*u),r*(Math.sin(a)*(1-u)+Math.sin(b)*u),0]}};
+function ring(cx,cy,r,tilt,rot,a){g.strokeStyle=ramp[6];g.globalAlpha=a;g.lineWidth=1;g.beginPath();g.ellipse(cx,cy,r,r*tilt,rot,0,TAU);g.stroke();
+const q=t*.6+r,x=r*Math.cos(q),y=r*tilt*Math.sin(q);g.globalAlpha=1;g.fillStyle=ramp[11];g.beginPath();g.arc(cx+x*Math.cos(rot)-y*Math.sin(rot),cy+x*Math.sin(rot)+y*Math.cos(rot),3,0,TAU);g.fill()}
+function draw(k){
+const d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,cx=W/2,cy=264;
+if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+g.setTransform(d,0,0,d,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,W,H);
+const q=g.createRadialGradient(cx,cy,0,cx,cy,220);q.addColorStop(0,`rgba(${B},.42)`);q.addColorStop(.45,`rgba(${B},.12)`);q.addColorStop(1,`rgba(${B},0)`);g.fillStyle=q;g.fillRect(cx-220,cy-220,440,440);
+g.globalCompositeOperation='lighter';const flat=shape==='waiting',c=Math.cos(ry),s=Math.sin(ry);
+for(let i=0;i<N;i++){const m=F[shape](i),p=P[i];for(let j=0;j<3;j++)p[j]+=(m[j]-p[j])*k;
+const beam=shape==='acting'&&i%6===0,x=flat||beam?p[0]:p[0]*c+p[2]*s,z=flat||beam?p[2]:-p[0]*s+p[2]*c,y=flat?p[1]:p[1]*.95-z*.25,f=420/(420-z),n=Math.max(0,Math.min(11,Math.round((z+120)/240*11)));
+g.globalAlpha=.35+n/18;g.fillStyle=ramp[flat?(i%5?7:11):n];const w=(1+n/9)*f;g.fillRect(cx+x*f,cy+y*f,w,w)}
+ring(cx,cy,150,.28,-.35,.5);ring(cx,cy,164,.24,.4,.35);ring(cx,cy,176,.9,0,.18);g.globalAlpha=1}
+function tick(){t+=.016;lev+=(level-lev)*.2;if(voice==='speaking')level=.25+.55*Math.abs(Math.sin(t*7)*Math.sin(t*3.1));ry+=shape==='thinking'?.03:.008;draw(.09);requestAnimationFrame(tick)}
+
+/* --- what is going on --- */
+let bridge,state='starting',voice='off',ask=null,bubble=null,hideTimer,micOpen=false;
+const WORDS={starting:['Starting','Loading voice and hearing','ready'],idle:['Ready','','ready'],thinking:['Thinking','Working out what to do','thinking'],acting:['Working','','acting'],waiting:['Approve?','Nothing happens until you allow it','waiting'],
+listening:['Listening','Microphone on, speak now','voice'],heard:['One moment','Turning your words into text','thinking'],speaking:['Speaking','','voice']};
+function show(){
+const now=state==='waiting'?'waiting':voice!=='off'?voice:state,[w,s,f]=WORDS[now];shape=f;$('word').textContent=w;
+$('sub').textContent=now==='idle'?(micOpen?'Say "Jarvis", or type':'Microphone off. Type, or press Ctrl+Alt+Space'):s;
+$('mic').classList.toggle('on',voice==='listening');const busy=['thinking','acting','waiting'].includes(state)||voice==='speaking';$('stop').hidden=!busy;
+if(voice!=='listening'&&voice!=='speaking')level=0;
+clearTimeout(hideTimer);if(now==='idle')hideTimer=setTimeout(()=>{if(!$('cmd').value&&$('settings').hidden&&$('pairing').hidden&&!document.body.matches(':hover'))bridge.hide();else show()},12000);
+if(still)draw(1)}
+function line(box,text,cls){const e=document.createElement('div');if(cls)e.className=cls;e.textContent=text;$(box).append(e);while($(box).children.length>60)$(box).firstChild.remove();$(box).scrollTop=1e9;return e}
+const clock=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function on(e){
+switch(e.kind){
+case'state':state=e.text;break;
+case'voice':voice=e.text;break;
+case'level':level=e.level;return;
+case'mic':micOpen=e.open;break;
+case'user':bubble=null;line('talk',(e.source==='You'?'':e.source+': ')+e.text,'you');break;
+case'text':bubble??=line('talk','');bubble.textContent+=e.text;$('talk').scrollTop=1e9;return;
+case'reply':bubble=null;break;
+case'done':bubble=null;line('jobs',clock()+'\n'+e.text);break;
+case'refused':bubble=null;line('jobs',clock()+'\n'+e.text,'bad');break;
+case'error':bubble=null;line('talk',e.text,'bad');break;
+case'approval':ask=e.id;$('asktext').textContent=e.text;$('ask').hidden=false;break;
+case'approval_done':ask=null;$('ask').hidden=true;break;
+case'file':line('jobs',clock()+'\nWaiting on your phone: '+e.text);break;
+case'paired':$('pairing').hidden=true;line('jobs',clock()+'\n'+e.text);break;
+case'focus':$('cmd').focus();break}
+show()}
+
+/* --- buttons --- */
+const send=()=>{const v=$('cmd').value.trim();if(v){bridge.submit(v);$('cmd').value=''}else $('cmd').focus()};
+$('go').onclick=send;$('cmd').onkeydown=e=>{if(e.key==='Enter')send()};
+$('mic').onclick=()=>bridge.talk();$('stop').onclick=()=>bridge.stop();$('hide').onclick=()=>bridge.hide();
+$('yes').onclick=()=>ask&&bridge.answer(ask,true);$('no').onclick=()=>ask&&bridge.answer(ask,false);
+cv.onmousedown=()=>bridge.drag();
+onkeydown=e=>{if(e.key!=='Escape')return;if(!$('settings').hidden||!$('pairing').hidden){$('settings').hidden=$('pairing').hidden=true}else bridge.hide()};
+function openSettings(){bridge.settings(json=>{const s=JSON.parse(json);$('s-listen').checked=s.listen;$('s-speak').checked=s.speak;$('s-server').value=s.server;$('s-port').value=s.server_port;$('s-phone').checked=s.phone_enabled;$('s-error').textContent='';
+$('phones').replaceChildren(...s.phones.map((n,i)=>{const e=document.createElement('div');e.className='phone';e.textContent=n;const b=document.createElement('button');b.textContent='Remove';b.onclick=()=>bridge.forgetPhone(i,openSettings);e.append(b);return e}));$('pairing').hidden=true;$('settings').hidden=false})}
+$('gear').onclick=openSettings;$('s-close').onclick=()=>$('settings').hidden=true;
+$('s-save').onclick=()=>bridge.save(JSON.stringify({listen:$('s-listen').checked,speak:$('s-speak').checked,server:$('s-server').value.trim(),server_port:$('s-port').value.trim(),phone_enabled:$('s-phone').checked}),err=>{$('s-error').textContent=err;if(!err)$('settings').hidden=true});
+$('pair').onclick=()=>bridge.pair(json=>{const p=JSON.parse(json);if(p.error)return line('talk',p.error,'bad');$('qr').src=p.qr;$('url').textContent=p.url;$('code').textContent=p.code;$('settings').hidden=true;$('pairing').hidden=false});
+$('p-close').onclick=()=>$('pairing').hidden=true;
+
+new QWebChannel(qt.webChannelTransport,ch=>{bridge=ch.objects.bridge;bridge.event.connect(j=>on(JSON.parse(j)));bridge.ready()});
+if(still)draw(1);else tick();
+</script>
+</body>
+</html>

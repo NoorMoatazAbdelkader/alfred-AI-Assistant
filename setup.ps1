@@ -1,0 +1,24 @@
+# Installs everything Jarvis needs inside this folder, plus the three AI models. Safe to run again.
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+function Test-Exit($what) { if ($LASTEXITCODE) { throw "$what failed (code $LASTEXITCODE)" } }
+
+$env:UV_PYTHON_INSTALL_DIR = "$PSScriptRoot\.python"
+$env:UV_PYTHON_PREFERENCE = 'only-managed'
+$uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
+if (-not $uv) { throw 'uv is missing. Run: winget install astral-sh.uv   then open a new terminal.' }
+& $uv sync --frozen --no-dev; Test-Exit 'Installing the Python packages'
+
+$ollama = (Get-Command ollama -ErrorAction SilentlyContinue).Source
+if (-not $ollama) { $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" }
+if (-not (Test-Path $ollama)) { throw 'Ollama is missing. Run: winget install Ollama.Ollama   then run this again.' }
+& "$PSScriptRoot\.venv\Scripts\python.exe" -c "from jarvis.brain import ensure_ollama; ensure_ollama()"; Test-Exit 'Starting Ollama'
+& $ollama pull qwen3.5:9b; Test-Exit 'Downloading the language model'
+& "$PSScriptRoot\.venv\Scripts\python.exe" -c "from jarvis.voice import Listener, Speaker; Speaker(None).load(); Listener(*[None] * 6).load()"; Test-Exit 'Downloading the voice and hearing models'
+
+$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Jarvis.lnk")
+$shortcut.TargetPath = "$PSScriptRoot\.venv\Scripts\pythonw.exe"
+$shortcut.Arguments = '-m jarvis'
+$shortcut.WorkingDirectory = $PSScriptRoot
+$shortcut.Save()
+Write-Host 'Done. Start Jarvis with the shortcut on your desktop.'

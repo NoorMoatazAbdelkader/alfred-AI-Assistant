@@ -1,0 +1,25 @@
+[project]
+name = "jarvis"
+version = "0.1.0"
+description = "A local voice and text assistant overlay for Windows"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "aiohttp",
+    "cryptography",
+    "faster-whisper",
+    "kokoro-onnx<0.7",
+    "numpy",
+    "PySide6",
+    "segno",
+    "sounddevice",
+]
+
+[dependency-groups]
+dev = ["asyncssh", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
