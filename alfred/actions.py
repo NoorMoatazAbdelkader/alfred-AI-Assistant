@@ -30,10 +30,11 @@ class Refused(Exception):
 class Context:
     """What actions need from the app: settings, a way to ask the user, and the phone link."""
 
-    def __init__(self, settings, confirm, phone):
+    def __init__(self, settings, confirm, phone, daily=None, pc=None):
         self.settings = settings
         self._confirm = confirm
         self.phone = phone  # has check() and offer(path)
+        self.daily, self.pc = daily, pc
 
     def ask(self, text):
         if not self._confirm(text):
@@ -349,6 +350,61 @@ def open_website(context, address):
     context.ask(f"Open this website?\nhttps://{host}")
     os.startfile(f"https://{host}")
     return f"Opened https://{host}"
+
+
+# --- the user's day ---
+
+@action("See the user's day: the time, prayer times and the next prayer, water, vitamins, meals and walks, workout, to-do list.")
+def my_day(context):
+    return context.daily.summary()
+
+
+@action("See how busy this PC is: processor, memory, graphics card and its temperature, free drive space.")
+def pc_status(context):
+    return context.pc.summary()
+
+
+@action("Write down something the user says they already did today.",
+        what=("What was done", ["drank_water", "prayed", "took_vitamin", "ate_meal", "started_walk", "finished_workout", "finished_todo"]),
+        name="Which prayer, vitamin, meal or to-do, always needed for those. For water, the amount in ml, or empty for one glass. Empty for a workout")
+def log_done(context, what, name=""):
+    daily = context.daily
+    if what == "drank_water":
+        amount = re.fullmatch(r"\s*(\d{1,4})?\s*(ml|millilit(?:er|re)s?)?\s*", name, re.I)
+        if not amount or amount[1] and not 0 < int(amount[1]) <= 5000:
+            raise Refused("Give the amount of water in ml, for example 300.")
+        daily.mark("water", amount[1] or "")
+        water = daily.view()["water"]
+        return f"Water written down. Today: {water['ml']} of {water['goal']} ml"
+    if what == "finished_workout":
+        if not daily.view()["workout"]["done"]:
+            daily.mark("workout")
+        return "Workout marked as done"
+    kind = {"prayed": "prayer", "took_vitamin": "vitamin", "ate_meal": "meal", "started_walk": "meal", "finished_todo": "todo"}[what]
+    found = daily.find(kind, name)
+    if not found:
+        names = [r.get("name") or r.get("text") for r in daily.view()[kind + "s"] if r.get("counts", True)]
+        raise Refused(f"Say which one in name. {'It can be: ' + ', '.join(names) if names else 'There are none today.'}")
+    if kind == "meal":
+        if what == "ate_meal" and not found["state"]:
+            daily.mark("meal", found["id"])
+        elif what == "started_walk":
+            for _ in range({"": 2, "ate": 1}.get(found["state"], 0)):  # eaten first, then walking
+                daily.mark("meal", found["id"])
+    elif not found["done"]:
+        daily.mark(kind, found["id"])
+    return f"{found['name']}: " + {"meal": "walk started" if what == "started_walk" else "eaten"}.get(kind, "marked as done")
+
+
+@action("Add something to the user's to-do list.", text="What to do")
+def add_todo(context, text):
+    if not text.strip():
+        raise Refused("What should be on the list?")
+    before = len(context.daily.view()["todos"])
+    context.daily.mark("add_todo", text)
+    if len(context.daily.view()["todos"]) == before:
+        raise Refused("The to-do list is full.")
+    return f"Added to the list: {text.strip()[:200]}"
 
 
 # --- other devices ---

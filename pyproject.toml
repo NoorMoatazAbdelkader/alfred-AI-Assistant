@@ -16,6 +16,7 @@ dependencies = [
     "PySide6",
     "segno",
     "sounddevice",
+    "tzdata",  # city positions for the prayer times
 ]
 
 [dependency-groups]

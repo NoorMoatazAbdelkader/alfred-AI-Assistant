@@ -14,6 +14,7 @@ DEFAULTS = {
     "server_port": 22,
     "phone_enabled": False,
     "phones": [],  # [{"name": ..., "token_hash": ...}]
+    "daily": {},  # what the user changed; the rest is in daily.DEFAULTS
     "used": {},  # how often each movement of the window was seen
 }
 

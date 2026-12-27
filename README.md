@@ -28,6 +28,16 @@ Alfred is only on screen when you say his name, press a shortcut or give him a j
 
 It can find, list, read, open, move, rename, zip, unzip and delete files; open, switch, minimize, maximize and close apps; control music and volume; open a website; and send files to your server or phone.
 
+## Dashboard
+
+Say "Alfred, open the dashboard", press Ctrl+Alt+D, or right-click the icon next to the clock. It shows the prayer times with a countdown, water, meals and walks, vitamins, today's workout, a to-do list, and how busy the PC is. The pencil on a card changes it.
+
+Reminders appear in the corner and are said aloud. Answer with the buttons, or say "Alfred, done" or "Alfred, later". You can also tell him: "I drank 300 ml", "I prayed Asr", "I just finished lunch". A meal you report starts the wait for its walk; otherwise he uses the usual meal time.
+
+Prayer times are calculated on the PC, without the internet. They start from the PC's time zone, so choose your city and compare one day with your mosque; every prayer can be moved by some minutes. A day ends at 3:00 at night, or at Fajr if that is earlier. Reminders only work while Alfred is running.
+
+What you ticked today is in `daily.json` in the `.alfred` folder in your user folder. Only today is kept.
+
 ## What it asks first
 
 Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. Alfred turns wine red, the rest of the screen goes dark, and you must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.

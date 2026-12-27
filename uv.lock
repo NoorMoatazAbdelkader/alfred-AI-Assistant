@@ -850,6 +850,7 @@ dependencies = [
     { name = "sounddevice" },
     { name = "torch" },
     { name = "torchaudio" },
+    { name = "tzdata" },
 ]
 
 [package.dev-dependencies]
@@ -872,6 +873,7 @@ requires-dist = [
     { name = "sounddevice" },
     { name = "torch", specifier = "==2.6.0", index = "https://download.pytorch.org/whl/cu124" },
     { name = "torchaudio", specifier = "==2.6.0", index = "https://download.pytorch.org/whl/cu124" },
+    { name = "tzdata" },
 ]
 
 [package.metadata.requires-dev]

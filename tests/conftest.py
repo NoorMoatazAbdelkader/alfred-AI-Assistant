@@ -49,7 +49,7 @@ def do(user, home):
     phone = SimpleNamespace(check=lambda: None, offer=offered.append)
     context = actions.Context({"server": "", "server_port": 22}, user.confirm, phone)
 
-    def do(name, **args):
+    def do(name, /, **args):
         return actions.run(context, name, args)
 
     do.context, do.offered = context, offered

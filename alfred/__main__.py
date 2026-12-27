@@ -10,7 +10,7 @@ from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QObject, QPointF, QRect, QRectF, Qt, QUrl, Signal, Slot
+from PySide6.QtCore import QAbstractNativeEventFilter, QObject, QPointF, QRect, QRectF, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QCursor, QIcon, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWebChannel import QWebChannel
@@ -18,12 +18,20 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
-from . import remote, settings as store
+from . import prayers, remote, settings as store
 from .brain import Assistant, ModelError, warm
+from .daily import Daily
+from .pc import Pc
 from .phone import Phone
 from .voice import CLOSE_WORDS, Listener, Speaker
 
 STOP_WORDS = re.compile(r"\W*(stop|cancel|never ?mind|be quiet|quiet)\W*", re.I)
+DASHBOARD = re.compile(r"\W*(?:(?:please|can you|could you|alfred)\W+)*(?:(?:open|show|display|bring up|pull up)\W+)?"
+                       r"(?:(?:me|up|my|the|your)\W+)*dash ?board\W*(?:please)?\W*", re.I)
+CLOSE_DASHBOARD = re.compile(r"\W*(?:close|hide)\W+(?:(?:my|the|your)\W+)?dash ?board\W*(?:please)?\W*", re.I)
+# Short answers while a reminder is on screen.
+REMINDER_DONE = re.compile(r"\W*(?:(?:i|i'm|i am|i've|i have)\W+)?(?:just\W+)?(?:done|did it|finished|prayed|taken|took (?:it|them)|started|okay|ok)\W*", re.I)
+REMINDER_LATER = re.compile(r"\W*(?:remind me\W+)?(?:later|snooze|not now)(?:\W+please)?\W*", re.I)
 FLOATING = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
 
 
@@ -91,6 +99,36 @@ class Bridge(QObject):
         self._app.close()
 
     @Slot()
+    def dashboard(self):
+        self._app.open_dashboard()
+
+    @Slot(result=str)
+    def day(self):
+        return json.dumps(self._app.daily.view())
+
+    @Slot(result=str)
+    def readings(self):
+        return json.dumps(self._app.pc.read())
+
+    @Slot(str, str)
+    def mark(self, what, name):
+        self._app.daily.mark(what, name)
+
+    @Slot(result=str)
+    def daySettings(self):
+        return json.dumps({"config": self._app.daily.config, "methods": list(prayers.METHODS), "places": {
+            place: [latitude, longitude, prayers.method_for(country)]
+            for place, (latitude, longitude, country) in prayers.places().items()}})
+
+    @Slot(str, result=str)
+    def saveDay(self, text):
+        return self._app.daily.configure(json.loads(text))
+
+    @Slot(str, str)
+    def remind(self, key, choice):
+        self._app.answer_reminder(key, choice)
+
+    @Slot()
     def menu(self):
         self._app.menu.popup(QCursor.pos())
 
@@ -129,7 +167,7 @@ class Bridge(QObject):
 
 
 class Hotkeys(QAbstractNativeEventFilter):
-    KEYS = {1: (0x20, "talk"), 2: (0x4A, "open")}  # Ctrl+Alt+Space, Ctrl+Alt+J
+    KEYS = {1: (0x20, "talk"), 2: (0x4A, "open"), 3: (0x44, "open_dashboard")}  # Ctrl+Alt with Space, J and D
 
     def __init__(self, app):
         super().__init__()
@@ -140,10 +178,7 @@ class Hotkeys(QAbstractNativeEventFilter):
     def nativeEventFilter(self, kind, message):
         msg = wintypes.MSG.from_address(int(message))
         if msg.message == 0x312 and msg.wParam in self.KEYS:
-            if self.KEYS[msg.wParam][1] == "talk":
-                self._app.talk()
-            else:
-                self._app.open()
+            getattr(self._app, self.KEYS[msg.wParam][1])()
             return True, 0
         return False, 0
 
@@ -155,9 +190,13 @@ class App(QObject):
         super().__init__()
         self.settings = store.load()
         self.phone = Phone(self.settings)
-        self.assistant = self.phone.assistant = Assistant(self.settings, self.phone)
+        self.pc = Pc()
+        self.daily = Daily(self.settings, lambda: store.save(self.settings),
+                           changed=lambda: self.happened.emit({"kind": "day", "text": ""}))
+        self.assistant = self.phone.assistant = Assistant(self.settings, self.phone, daily=self.daily, pc=self.pc)
         self.assistant.listeners.append(self.happened.emit)
-        self._spoken = self._from_pc = self.is_open = False
+        self._spoken = self._from_pc = self.is_open = self._dashboard = False
+        self._reminder = None  # the key of the one on screen
         self._page_is_ready, self._waiting = False, []
         self._work, self._voice, self._asking = "starting", "off", False
 
@@ -198,6 +237,7 @@ class App(QObject):
 
         self.menu = QMenu()
         self.menu.addAction("Open Alfred (Ctrl+Alt+J)", self.open)
+        self.menu.addAction("Dashboard (Ctrl+Alt+D)", self.open_dashboard)
         self._mute = self.menu.addAction("", self._toggle_mute)
         self.menu.addSeparator()
         self.menu.addAction("Quit Alfred", qt.quit)
@@ -210,9 +250,12 @@ class App(QObject):
         self.hotkeys = Hotkeys(self)
         qt.installNativeEventFilter(self.hotkeys)
         if self.hotkeys.missing:
-            tell("error", text="Another program already uses Ctrl+Alt+Space or Ctrl+Alt+J, so that shortcut is off.")
+            tell("error", text="Another program already uses Ctrl+Alt with Space, J or D, so that shortcut is off.")
         self._appear()
         threading.Thread(target=self._start_up, daemon=True).start()
+        self._clock = QTimer(self, interval=5000)
+        self._clock.timeout.connect(self._check_reminders)
+        self._clock.start()
 
     def _start_up(self):
         """The slow parts, away from the window."""
@@ -303,7 +346,8 @@ class App(QObject):
                 self.listener.talk_now()  # it asked something, so the answer does not need the name
 
     def _is_quiet(self):
-        return self._work == "idle" and self._voice == "off" and not self._asking and not self.is_open
+        return self._work == "idle" and self._voice == "off" and not self._asking \
+            and not self._reminder and not self.is_open
 
     def _appear(self):
         """Alfred is only on screen while he has something to do, on the screen where the mouse is."""
@@ -333,8 +377,40 @@ class App(QObject):
 
     # --- commands ---
 
+    # --- the day ---
+
+    def _check_reminders(self):
+        """Show the next reminder, but never in the middle of something else."""
+        busy = self._work != "idle" or self._voice != "off" or self._asking or self.is_open and not self._dashboard
+        if busy or self._reminder or not self._page_is_ready:
+            return
+        try:
+            reminder = self.daily.due()
+        except Exception:
+            logging.exception("Checking the reminders failed")
+            return
+        if reminder:
+            self._reminder = reminder["key"]
+            self._appear()
+            self._send_to_page({"kind": "reminder", "text": "", **reminder})
+            if self.settings["speak"]:
+                self.speaker.say(reminder["title"] + ".")
+
+    def answer_reminder(self, key, choice):
+        if key == self._reminder:
+            self._reminder = None
+            self.daily.answer(key, choice)
+
+    def open_dashboard(self, typing=True):
+        self.is_open = self._dashboard = True
+        self._appear()
+        if typing:
+            self.view.activateWindow()
+            self.view.setFocus()
+        self._send_to_page({"kind": "dashboard", "text": ""})
+
     def open(self):
-        self.is_open = True
+        self.is_open, self._dashboard = True, False
         self._appear()
         self.view.activateWindow()
         self.view.setFocus()
@@ -342,12 +418,20 @@ class App(QObject):
 
     def close(self):
         """Alfred leaves the screen but keeps waiting for his name, and a running job carries on."""
-        self.is_open = False
+        self.is_open = self._dashboard = False
         self._send_to_page({"kind": "window", "text": "", "open": False})
 
     def command(self, text, spoken):
         self._spoken = spoken
-        if CLOSE_WORDS.fullmatch(text):
+        choice = self._reminder and ("yes" if REMINDER_DONE.fullmatch(text) else "later" if REMINDER_LATER.fullmatch(text) else "")
+        if choice:
+            self.speaker.stop()
+            self.answer_reminder(self._reminder, choice)
+            self._send_to_page({"kind": "reminder_done", "text": choice})
+        elif DASHBOARD.fullmatch(text):
+            self.speaker.stop()
+            self.open_dashboard(typing=not spoken)  # a spoken command must not take the keyboard away from a game
+        elif CLOSE_WORDS.fullmatch(text) or CLOSE_DASHBOARD.fullmatch(text):
             self.speaker.stop()
             if self.assistant.state == "waiting":
                 self.assistant.stop()  # nobody can see the question any more, so the answer is no
@@ -356,7 +440,8 @@ class App(QObject):
             self.stop()
         else:
             self.speaker.stop()
-            self.close()
+            if not self._dashboard:  # that stays open, to show what changed
+                self.close()
             self.assistant.submit(text)
 
     def talk(self):
