@@ -119,7 +119,7 @@ const now=state==='waiting'?'waiting':voice!=='off'?voice:state,[w,s,f]=WORDS[no
 $('sub').textContent=now==='idle'?(micOpen?'Say "Jarvis", or type':'Microphone off. Type, or press Ctrl+Alt+Space'):s;
 $('mic').classList.toggle('on',voice==='listening');const busy=['thinking','acting','waiting'].includes(state)||voice==='speaking';$('stop').hidden=!busy;
 if(voice!=='listening'&&voice!=='speaking')level=0;
-clearTimeout(hideTimer);if(now==='idle')hideTimer=setTimeout(()=>{if(!$('cmd').value&&$('settings').hidden&&$('pairing').hidden&&!document.body.matches(':hover'))bridge.hide();else show()},12000);
+clearTimeout(hideTimer);if(now==='idle')hideTimer=setTimeout(()=>{if(!$('cmd').value&&$('settings').hidden&&$('pairing').hidden)bridge.hide();else show()},20000);
 if(still)draw(1)}
 function line(box,text,cls){const e=document.createElement('div');if(cls)e.className=cls;e.textContent=text;$(box).append(e);while($(box).children.length>60)$(box).firstChild.remove();$(box).scrollTop=1e9;return e}
 const clock=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -148,6 +148,7 @@ const send=()=>{const v=$('cmd').value.trim();if(v){bridge.submit(v);$('cmd').va
 $('go').onclick=send;$('cmd').onkeydown=e=>{if(e.key==='Enter')send()};
 $('mic').onclick=()=>bridge.talk();$('stop').onclick=()=>bridge.stop();$('hide').onclick=()=>bridge.hide();
 $('yes').onclick=()=>ask&&bridge.answer(ask,true);$('no').onclick=()=>ask&&bridge.answer(ask,false);
+onmousemove=onkeyup=()=>{if(state==='idle'&&voice==='off')show()};  // still in use, so start the 20 seconds again
 cv.onmousedown=()=>bridge.drag();
 onkeydown=e=>{if(e.key!=='Escape')return;if(!$('settings').hidden||!$('pairing').hidden){$('settings').hidden=$('pairing').hidden=true}else bridge.hide()};
 function openSettings(){bridge.settings(json=>{const s=JSON.parse(json);$('s-listen').checked=s.listen;$('s-speak').checked=s.speak;$('s-server').value=s.server;$('s-port').value=s.server_port;$('s-phone').checked=s.phone_enabled;$('s-error').textContent='';

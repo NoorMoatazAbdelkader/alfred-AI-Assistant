@@ -26,7 +26,12 @@ VOICE_HASHES = {
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
 VOICE_SPEED = 0.95
 # The name as the speech model spells it in different accents: Jarvis, Javis, Jervis, Javas. It must start the sentence.
-WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu](?:ss?|ce)\b\W*(.*)$", re.I | re.S)
+WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu]'?(?:ss?|ce)\b\W*(.*)$", re.I | re.S)
+
+# Only these exact phrases, so "close the calculator" is still a normal command.
+CLOSE_WORDS = re.compile(
+    r"\W*(?:ok|okay|thanks|thank you)?\W*(?:close|closing|close (?:it|yourself|the window)|i'?m (?:all )?done|i am (?:all )?done"
+    r"|that'?s all|that is all|goodbye|bye)(?:\W+(?:now|jarvis|thanks|thank you))*\W*", re.I)
 
 
 def command_after_name(text):
@@ -123,10 +128,11 @@ class Listener:
     on_state gets "listening", "heard" or "off"; on_mic gets whether the microphone is open right now.
     """
 
-    def __init__(self, speaker, on_command, on_state, on_mic, on_level, on_error):
+    def __init__(self, speaker, on_command, on_state, on_mic, on_level, on_error, is_open=lambda: False):
         self._speaker = speaker
         self._on_command, self._on_state, self._on_mic = on_command, on_state, on_mic
         self._on_level, self._on_error = on_level, on_error
+        self._is_open = is_open  # while the window is open, the closing words work without the name
         self._model = None
         self._always = False
         self._talk = threading.Event()  # take the next sentence without the name
@@ -210,9 +216,12 @@ class Listener:
                 ended = len(audio) - end > SILENCE_SECONDS * RATE or len(audio) > MAX_SECONDS * RATE
                 if not awake and not checked and (ended or end - start > 1.5 * RATE):
                     checked = True  # only the start of a sentence is checked, so background talk costs little
-                    if command_after_name(self.transcribe(audio[start:start + 3 * RATE])) is not None:
+                    text = self.transcribe(audio[start:start + 3 * RATE])
+                    if command_after_name(text) is not None:
                         awake = named = True
                         self._on_state("listening")
+                    elif ended and self._is_open() and CLOSE_WORDS.fullmatch(text):
+                        self._on_command(text)
                 if not ended:
                     continue
                 if awake:

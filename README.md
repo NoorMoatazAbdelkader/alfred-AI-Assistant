@@ -20,6 +20,7 @@ This downloads about 8 GB and puts a **Jarvis** icon on the desktop.
 | Talk without the name | Ctrl+Alt+Space |
 | Type | Ctrl+Alt+J, or click the round microphone light |
 | Stop it | Say "Jarvis, stop" while it works, or press the square button |
+| Close the window | Say "close" or "I'm done" (no name needed while it is open), press Esc, or wait 20 seconds. Jarvis stays next to the clock |
 | Turn the microphone off | Right-click the round light |
 | Quit | Right-click the round light, then **Quit Jarvis** |
 

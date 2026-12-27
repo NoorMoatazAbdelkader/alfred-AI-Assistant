@@ -20,10 +20,10 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 from . import remote, settings as store
 from .brain import Assistant, ModelError, warm
 from .phone import Phone
-from .voice import Listener, Speaker
+from .voice import CLOSE_WORDS, Listener, Speaker
 
 FLOATING = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
-STOP_WORDS = re.compile(r"\W*(stop|cancel|never ?mind|be quiet|quiet|that's all)\W*", re.I)
+STOP_WORDS = re.compile(r"\W*(stop|cancel|never ?mind|be quiet|quiet)\W*", re.I)
 GOLD, RED = QColor("#ffc44d"), QColor("#ff3a24")
 
 
@@ -125,7 +125,7 @@ class Bridge(QObject):
 
     @Slot()
     def hide(self):
-        self._app.view.hide()
+        self._app.hide()
 
     @Slot()
     def drag(self):
@@ -186,7 +186,7 @@ class App(QObject):
         self.phone = Phone(self.settings)
         self.assistant = self.phone.assistant = Assistant(self.settings, self.phone)
         self.assistant.listeners.append(self.happened.emit)
-        self._spoken = self._from_pc = False
+        self._spoken = self._from_pc = self.is_open = False
         self._page_is_ready, self._waiting = False, []
 
         def tell(kind, **more):
@@ -196,7 +196,8 @@ class App(QObject):
         self.listener = Listener(
             self.speaker, on_command=lambda text: tell("heard_command", text=text),
             on_state=lambda state: tell("voice", text=state), on_mic=lambda is_open: tell("mic", open=is_open),
-            on_level=lambda level: tell("level", level=level), on_error=lambda text: tell("error", text=text))
+            on_level=lambda level: tell("level", level=level), on_error=lambda text: tell("error", text=text),
+            is_open=lambda: self.is_open)
         self.happened.connect(self._on_event)
 
         self.view = QWebEngineView()
@@ -325,6 +326,7 @@ class App(QObject):
         if not self.view.isVisible():
             screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
             self.view.move(screen.availableGeometry().center() - self.view.rect().center())
+        self.is_open = True
         self.view.show()
         self.view.raise_()
         if typing:
@@ -332,9 +334,19 @@ class App(QObject):
             self.view.setFocus()
             self._send_to_page({"kind": "focus", "text": ""})
 
+    def hide(self):
+        """Close the window. Jarvis keeps waiting next to the clock, and a running job carries on."""
+        self.is_open = False
+        self.view.hide()
+
     def command(self, text, spoken):
         self._spoken = spoken
-        if STOP_WORDS.fullmatch(text):
+        if CLOSE_WORDS.fullmatch(text):
+            self.speaker.stop()
+            if self.assistant.state == "waiting":
+                self.assistant.stop()  # nobody can see the question any more, so the answer is no
+            self.hide()
+        elif STOP_WORDS.fullmatch(text):
             self.stop()
         else:
             self.speaker.stop()
