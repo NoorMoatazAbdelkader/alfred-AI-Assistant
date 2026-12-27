@@ -171,19 +171,25 @@ def test_a_damaged_file_does_not_stop_the_app(make, tmp_path):
 def test_spoken_requests(do, make):
     do.context.daily = d = make(**CAIRO, vitamins=[{"id": "a", "name": "Vitamin D3", "time": "09:00", "days": list(range(7))}])
     do.context.pc = Pc()
-    assert "250 of 2000" in do("log_done", what="drank_water")
-    assert "550 of 2000" in do("log_done", what="drank_water", name="300 ml")
-    do("log_done", what="took_vitamin", name="D3")
-    do("log_done", what="took_vitamin", name="D3")  # said twice is still taken
-    do("log_done", what="prayed", name="dhuhr")
-    do("log_done", what="started_walk", name="lunch")
+    assert "250 of 2000" in do("log_water")
+    assert "550 of 2000" in do("log_water", ml="300 ml")
+    for name in ("D3", "D3", "all", ""):  # said twice is still taken
+        do("log_done", kind="vitamin", name=name)
+    do("log_done", kind="prayer", name="dhuhr")
+    do("log_done", kind="meal", name="lunch")
+    assert "lunch" in do("start_walk", meal="")
+    do("start_walk", meal="Dinner")
     do("add_todo", text="Buy milk")
-    do("log_done", what="finished_todo", name="milk")
+    do("log_done", kind="todo", name="milk")
+    do("log_workout"), do("log_workout")
     v = d.view()
-    assert v["vitamins"][0]["done"] and v["prayers"][2]["done"] and v["meals"][1]["state"] == "walking" and v["todos"][0]["done"]
+    assert v["vitamins"][0]["done"] and v["prayers"][2]["done"] and v["todos"][0]["done"] and v["workout"]["done"]
+    assert [m["state"] for m in v["meals"]] == ["", "walking", "walking"]
     for name in ("", "sunrise", "zzz"):
-        with pytest.raises(actions.Refused):
-            do("log_done", what="prayed", name=name)
+        with pytest.raises(actions.Refused, match="Nothing was saved"):
+            do("log_done", kind="prayer", name=name)
     with pytest.raises(actions.Refused):
-        do("log_done", what="drank_water", name="a lot")
+        do("log_water", ml="a lot")
+    with pytest.raises(actions.Refused):
+        do("start_walk", meal="")
     assert "Vitamin D3" in do("my_day") and "Processor" in do("pc_status")

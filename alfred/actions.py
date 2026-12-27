@@ -364,36 +364,61 @@ def pc_status(context):
     return context.pc.summary()
 
 
-@action("Write down something the user says they already did today.",
-        what=("What was done", ["drank_water", "prayed", "took_vitamin", "ate_meal", "started_walk", "finished_workout", "finished_todo"]),
-        name="Which prayer, vitamin, meal or to-do, always needed for those. For water, the amount in ml, or empty for one glass. Empty for a workout")
-def log_done(context, what, name=""):
+@action("Write down that the user drank water.", ml="How many millilitres, for example 300. Leave empty for one glass, when the user gives no amount")
+def log_water(context, ml=""):
+    amount = re.fullmatch(r"\s*(\d{1,4})?\s*(ml|millilit(?:er|re)s?)?\s*", ml, re.I)
+    if not amount or amount[1] and not 0 < int(amount[1]) <= 5000:
+        raise Refused("Give the amount of water in ml, for example 300.")
+    context.daily.mark("water", amount[1] or "")
+    water = context.daily.view()["water"]
+    return f"Water written down. Today: {water['ml']} of {water['goal']} ml"
+
+
+@action("Write down that the user finished today's workout.")
+def log_workout(context):
+    if not context.daily.view()["workout"]["done"]:
+        context.daily.mark("workout")
+    return "Workout marked as done"
+
+
+@action("Write down that the user prayed, took a vitamin, ate a meal or finished a to-do.",
+        kind=("What it was", ["prayer", "vitamin", "meal", "todo"]),
+        name="Its name in the user's words, for example Asr, zinc, dinner or buy milk. For vitamins, all means every one of today")
+def log_done(context, kind, name):
     daily = context.daily
-    if what == "drank_water":
-        amount = re.fullmatch(r"\s*(\d{1,4})?\s*(ml|millilit(?:er|re)s?)?\s*", name, re.I)
-        if not amount or amount[1] and not 0 < int(amount[1]) <= 5000:
-            raise Refused("Give the amount of water in ml, for example 300.")
-        daily.mark("water", amount[1] or "")
-        water = daily.view()["water"]
-        return f"Water written down. Today: {water['ml']} of {water['goal']} ml"
-    if what == "finished_workout":
-        if not daily.view()["workout"]["done"]:
-            daily.mark("workout")
-        return "Workout marked as done"
-    kind = {"prayed": "prayer", "took_vitamin": "vitamin", "ate_meal": "meal", "started_walk": "meal", "finished_todo": "todo"}[what]
+    if kind == "vitamin" and name.strip().lower() in ("", "all", "vitamins", "my vitamins", "all vitamins"):
+        left = [v for v in daily.view()["vitamins"] if not v["done"]]
+        for v in left:
+            daily.mark("vitamin", v["id"])
+        return f"Marked as taken: {', '.join(v['name'] for v in left) or 'nothing was left for today'}"
+    found = _named(daily, kind, name)
+    if kind == "meal":
+        if not found["state"]:
+            daily.mark("meal", found["id"])
+        return f"{found['name']}: eaten"
+    if not found["done"]:
+        daily.mark(kind, found["id"])
+    return f"{found['name']}: marked as done"
+
+
+@action("Start the timer for the user's walk after a meal.", meal="Which meal, for example dinner")
+def start_walk(context, meal):
+    daily = context.daily
+    eaten = [m for m in daily.view()["meals"] if m["state"] == "ate"]
+    found = eaten[0] if not meal.strip() and len(eaten) == 1 else _named(daily, "meal", meal)
+    if found["state"] == "done":
+        raise Refused(f"The walk after {found['name'].lower()} was already finished today.")
+    for _ in range({"": 2, "ate": 1}.get(found["state"], 0)):  # eaten first, then walking
+        daily.mark("meal", found["id"])
+    return f"Walk after {found['name'].lower()} started"
+
+
+def _named(daily, kind, name):
     found = daily.find(kind, name)
     if not found:
         names = [r.get("name") or r.get("text") for r in daily.view()[kind + "s"] if r.get("counts", True)]
-        raise Refused(f"Say which one in name. {'It can be: ' + ', '.join(names) if names else 'There are none today.'}")
-    if kind == "meal":
-        if what == "ate_meal" and not found["state"]:
-            daily.mark("meal", found["id"])
-        elif what == "started_walk":
-            for _ in range({"": 2, "ate": 1}.get(found["state"], 0)):  # eaten first, then walking
-                daily.mark("meal", found["id"])
-    elif not found["done"]:
-        daily.mark(kind, found["id"])
-    return f"{found['name']}: " + {"meal": "walk started" if what == "started_walk" else "eaten"}.get(kind, "marked as done")
+        raise Refused(f"Nothing was saved. Ask the user which one: {', '.join(names)}." if names else "Nothing was saved. There are none on the dashboard today.")
+    return found
 
 
 @action("Add something to the user's to-do list.", text="What to do")

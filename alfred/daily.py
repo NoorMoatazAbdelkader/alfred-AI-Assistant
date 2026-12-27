@@ -392,7 +392,9 @@ class Daily:
         now = now or datetime.now().astimezone()
         v = self.view(now)
         tick = lambda done: "done" if done else "not done"
-        lines = [f"Now: {clock(now)}, {v['date']}"]
+        lines = [f"Now: {clock(now)}, {now:%A} {now.day} {now:%B}"]
+        if self.day_of(now) != now.date():
+            lines.append(f"The rest is still the list of {v['date']}, until 3 at night")
         if v["next"]:
             minutes = max(0, round((v["next"]["at"] - now.timestamp()) / 60))
             lines.append(f"Next prayer: {v['next']['name']} in {minutes // 60} hours {minutes % 60} minutes")

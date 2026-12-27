@@ -101,3 +101,18 @@ def test_a_model_that_never_finishes_is_cut_off(talk):
     ("It already exists. Would you like me to delete it?", "It already exists. Would you like me to delete it?")])
 def test_filler_questions_are_dropped(reply, spoken):
     assert FILLER.sub("", reply) == spoken
+
+
+def test_a_claim_without_an_action_is_sent_back(talk, home):
+    (home / "Documents" / "a.txt").write_text("x")
+    claim = {"content": "I have compressed the file."}
+    assistant, seen = talk(claim, call("compress", path="Documents\\a.txt"), {"content": "It is compressed."})
+    assert (home / "Documents" / "a.zip").exists() and assistant.events[-2]["text"] == "It is compressed."
+    assert "called no action" in seen[1][-1]["content"] and not any("called no action" in m["content"] for m in seen[2])
+    assistant, _ = talk(claim, {"content": "Your file is now compressed."})
+    assert "did not do that" in assistant.events[-2]["text"]
+
+
+@pytest.mark.parametrize("reply", ["Paris is the capital of France.", "Which prayer did you pray?", "You have had 500 ml today."])
+def test_ordinary_answers_are_left_alone(talk, reply):
+    assert talk({"content": reply})[0].events[-2]["text"] == reply

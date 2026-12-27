@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from alfred.voice import BACKUP_TONE, CLOSE_WORDS, Listener, Speaker, clearer, command_after_name, speech_parts
+from alfred.voice import BACKUP_TONE, CLOSE_WORDS, Listener, Speaker, clearer, command_after_name, heard, pronounced, speech_parts
 
 
 @pytest.mark.parametrize("heard,command", [
@@ -87,3 +87,15 @@ def test_stop_ends_listening_and_the_next_talk_still_works(monkeypatch):
         wait_for("listening")
         listener.cancel()
         wait_for("off")
+
+
+def test_prayer_names_are_spelled_for_the_voice():
+    assert pronounced("Asr in 10 minutes, then Maghrib.") == "Ahser in 10 minutes, then Maghrib."
+    assert pronounced("Fajr and Dhuhr") == "Fudger and Zuhr" and pronounced("Basra") == "Basra"
+
+
+def test_misheard_prayer_names():
+    assert heard("I prayed fodger.") == "I prayed Fajr." and heard("I just prayed door") == "I just prayed Dhuhr"
+    assert heard("When is Asser, and Magreeb and Zor?") == "When is Asr, and Maghrib and Dhuhr?"
+    for text in ("Close the door for dinner", "Open the folder on my desktop", "A finger or a burger", "Send the answer to her"):
+        assert heard(text) == text

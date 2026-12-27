@@ -66,6 +66,20 @@ def speech_parts(text):
     return parts
 
 
+def pronounced(text):
+    """Spellings that make the voice say the prayer names right."""
+    for name, said in {"Fajr": "Fudger", "Dhuhr": "Zuhr", "Asr": "Ahser"}.items():
+        text = re.sub(rf"\b{name}\b", said, text, flags=re.I)
+    return text
+
+
+def heard(text):
+    """Put back the prayer names that speech recognition writes as other words."""
+    for name, words in {"Fajr": "f[aeou]d?ger|faj[ae]r|fadger", "Dhuhr": "[dz]h?[ou]h?r|dh?uh?ur|(?<=pray )door|(?<=prayed )door", "Asr": "ass[ae]r|as[ae]r", "Maghrib": "mag+h?r[ei]+b"}.items():
+        text = re.sub(rf"\b(?:{words})\b", name, text, flags=re.I)
+    return text
+
+
 def clearer(x, rate, tone):
     """The voice at VOICE_RATE with its tone corrected, and with the highs above 10 kHz that the models leave out."""
     size = len(x) * VOICE_RATE // rate
@@ -148,6 +162,7 @@ class Speaker:
 
     def sound(self, text):
         """Samples at VOICE_RATE, ending in one natural pause."""
+        text = pronounced(text)
         self.load()
         try:
             x, rate, tone = self._voice(text)
@@ -260,7 +275,7 @@ class Listener:
     def transcribe(self, audio):
         # No hint text with the name in it: that made the model hear "Alfred" in similar words.
         parts, _ = self.load().transcribe(audio, language="en", beam_size=1, condition_on_previous_text=False)
-        return " ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.8).strip()
+        return heard(" ".join(p.text.strip() for p in parts if p.no_speech_prob < 0.8).strip())
 
     @staticmethod
     def _speech(audio):
