@@ -16,21 +16,21 @@ This downloads about 8 GB and puts a **Jarvis** icon on the desktop.
 | To | Do this |
 |---|---|
 | Start | Double-click **Jarvis** on the desktop |
-| Talk | Say "Jarvis, zip the invoices folder in Documents", or "Jarvis" and wait for "Yes?" |
+| Talk | He stays a small bubble in the corner. Say "Jarvis, zip the invoices folder in Documents", or "Jarvis" and wait for "Yes?" |
 | Talk without the name | Ctrl+Alt+Space |
-| Type | Ctrl+Alt+J, or click the round microphone light |
+| Open the full window, to type or see the jobs | Click the bubble, or Ctrl+Alt+J |
 | Stop it | Say "Jarvis, stop" while it works, or press the square button |
 | Close the window | Say "close" or "I'm done" (no name needed while it is open), press Esc, or wait 20 seconds. Jarvis stays next to the clock |
-| Turn the microphone off | Right-click the round light |
-| Quit | Right-click the round light, then **Quit Jarvis** |
+| Turn the microphone off | Right-click the bubble |
+| Quit | Right-click the bubble, then **Quit Jarvis** |
 
-The round light is **gold while the microphone is open** and crossed out when it is off. Sound is checked on this PC and never saved or sent. Jarvis does not listen while it is speaking.
+The bubble has **gold in it while the microphone is open**, and a crossed-out microphone when it is off. It grows while Jarvis listens, thinks, works or speaks. Sound is checked on this PC and never saved or sent. Jarvis does not listen while it is speaking.
 
 It can find, list, read, open, move, rename, zip, unzip and delete files; open, switch, minimize, maximize and close apps; control music and volume; open a website; and send files to your server or phone.
 
 ## What it asks first
 
-Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. You must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.
+Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. A small card opens beside the bubble and you must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.
 
 ## Connect the home server
 

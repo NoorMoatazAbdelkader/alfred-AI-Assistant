@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from jarvis.brain import Assistant
+from jarvis.brain import FILLER, Assistant
 
 
 def call(name, **args):
@@ -89,3 +89,15 @@ def test_stop_refuses_a_waiting_approval(home, do, binned):
 def test_a_model_that_never_finishes_is_cut_off(talk):
     assistant, _ = talk(*[call("list_windows")] * 20)
     assert assistant.events[-2]["kind"] == "error" and "steps" in assistant.events[-2]["text"]
+
+
+@pytest.mark.parametrize("reply,spoken", [
+    ("It is Tokyo. Is there anything else you'd like to know?", "It is Tokyo."),
+    ("Calculator is closed. How can I help you further?", "Calculator is closed."),
+    ("I can open apps. What would you like to do?", "I can open apps."),
+    ("Done! Let me know if you need more.", "Done!"),
+    ("How can I help you?", "How can I help you?"),
+    ("I found two files. Which one do you mean?", "I found two files. Which one do you mean?"),
+    ("It already exists. Would you like me to delete it?", "It already exists. Would you like me to delete it?")])
+def test_filler_questions_are_dropped(reply, spoken):
+    assert FILLER.sub("", reply) == spoken

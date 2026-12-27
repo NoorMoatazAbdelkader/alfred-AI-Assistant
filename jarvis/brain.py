@@ -2,6 +2,7 @@
 import itertools
 import json
 import logging
+import re
 import os
 import queue
 import shutil
@@ -22,10 +23,17 @@ APPROVAL_SECONDS = 120
 KEEP = {"keep_alive": "30m", "options": {"num_ctx": 12288, "temperature": 0.2}}
 _http = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a proxy
 
+# The model keeps ending with these in spite of the prompt. Spoken, a question also opens the microphone for the answer.
+FILLER = re.compile(
+    r"(?<=[.!?])\s+(?:is there (?:anything|something)|(?:do you (?:want|need) )?anything else|(?:how|what) (?:else )?(?:can|may) i "
+    r"|would you like (?:to (?:know|hear|learn)|me to (?:explain|tell)|(?:some |any )?(?:more|help))|what would you like (?:me )?to do|let me know if|feel free to)"
+    r"[^.!?]*[.!?]*\s*$", re.I)
+
 PROMPT = """You are Jarvis, a helpful assistant on the user's Windows PC. It is {now}.
 The user's folder is {home}, with Desktop, Documents, Downloads, Pictures, Music and Videos in it.
 Rules:
-- Your replies are read aloud: answer in one to three short plain sentences, without markdown, unless asked for more.
+- Your replies are read aloud: answer in one or two sentences of at most 12 everyday words each, without markdown or brackets, unless asked for more.
+- Do not end with offers or questions such as "Is there anything else?". Ask only when you need the answer to continue.
 - Use the actions to do things on the PC. Never say you did something unless an action result in this turn says so.
 - If you do not know where a file is, use find_files first. Use the exact paths that actions return.
 - The app asks the user for approval by itself where needed, so call the action directly instead of asking first.
@@ -184,6 +192,8 @@ class Assistant:
                 self._history.append({"role": "assistant", "content": reply + " (stopped by the user)"})
                 self.emit("error", "Stopped.")
                 return
+            if not calls:
+                reply = FILLER.sub("", reply)
             self._history.append({"role": "assistant", "content": reply} | ({"tool_calls": calls} if calls else {}))
             if not calls:
                 self.emit("reply", reply)

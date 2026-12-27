@@ -1,6 +1,6 @@
 import pytest
 
-from jarvis.voice import CLOSE_WORDS, command_after_name
+from jarvis.voice import CLOSE_WORDS, command_after_name, speech_parts
 
 
 @pytest.mark.parametrize("heard,command", [
@@ -17,3 +17,13 @@ def test_name(heard, command):
     ("Close the calculator.", False), ("I'm done with the report, zip it.", False), ("Closed", False), ("", False)])
 def test_closing_words(heard, closes):
     assert bool(CLOSE_WORDS.fullmatch(heard)) == closes
+
+
+def test_speech_is_joined_into_flowing_parts():
+    text = "Done. Your invoices folder is zipped and sits in Documents. " + "It is next to the original. " * 12 + "Bye!"
+    parts = speech_parts(text)
+    assert " ".join(parts).split() == text.split()
+    assert parts[0].startswith("Done. Your") and len(parts[0]) < 80 and len(parts) <= 4
+    assert speech_parts(" ... ") == []
+    long = "The sky looks blue because of the air, which scatters blue light far more than it scatters red light."
+    assert speech_parts(long) == ["The sky looks blue because of the air,", long.split(", ")[1]]

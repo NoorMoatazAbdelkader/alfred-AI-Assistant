@@ -1,4 +1,4 @@
-"""The desktop app: overlay window, microphone light, hotkeys, and the wiring between the parts."""
+"""The desktop app: the full window, hotkeys, and the wiring between the parts."""
 import ctypes
 import json
 import logging
@@ -9,82 +9,21 @@ from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QObject, QPointF, QRectF, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QCursor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Qt, QUrl, Signal, Slot
+from PySide6.QtGui import QCursor, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from . import remote, settings as store
 from .brain import Assistant, ModelError, warm
+from .bubble import FLOATING, Bubble, Card, paint_microphone
 from .phone import Phone
 from .voice import CLOSE_WORDS, Listener, Speaker
 
-FLOATING = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
 STOP_WORDS = re.compile(r"\W*(stop|cancel|never ?mind|be quiet|quiet)\W*", re.I)
-GOLD, RED = QColor("#ffc44d"), QColor("#ff3a24")
-
-
-def paint_microphone(painter, size, on):
-    """The microphone light: gold when the microphone is open, dark and crossed out when it is not."""
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.scale(size / 40, size / 40)
-    painter.setPen(QPen(RED, 2))
-    painter.setBrush(GOLD if on else QColor("#1a0504"))
-    painter.drawEllipse(QRectF(3, 3, 34, 34))
-    ink = QColor("#1c0d02") if on else QColor("#c9a08c")
-    painter.setPen(QPen(ink, 2, c=Qt.PenCapStyle.RoundCap))
-    painter.setBrush(ink)
-    painter.drawRoundedRect(QRectF(17, 10, 6, 11), 3, 3)
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.drawArc(QRectF(13, 12, 14, 13), 180 * 16, 180 * 16)
-    painter.drawLine(QPointF(20, 25), QPointF(20, 29))
-    if not on:
-        painter.setPen(QPen(RED, 2.5, c=Qt.PenCapStyle.RoundCap))
-        painter.drawLine(QPointF(11, 29), QPointF(29, 11))
-
-
-class Light(QWidget):
-    """Always on screen, so it is never a secret whether the microphone is open."""
-
-    def __init__(self, app):
-        super().__init__(None, FLOATING)
-        self._app, self._on, self._pressed = app, False, None
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.resize(40, 40)
-        corner = QApplication.primaryScreen().availableGeometry().bottomRight()
-        self.move(corner.x() - 56, corner.y() - 56)
-        self.set_on(False)
-
-    def set_on(self, on):
-        self._on = on
-        text = "Microphone on, waiting for \"Jarvis\"" if on else "Microphone off"
-        self.setToolTip(f"{text}. Click to open, right-click for more.")
-        self.setAccessibleName(text)
-        self.update()
-
-    def paintEvent(self, _):
-        paint_microphone(QPainter(self), 40, self._on)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._pressed = event.globalPosition().toPoint()
-
-    def mouseMoveEvent(self, event):
-        if self._pressed and (event.globalPosition().toPoint() - self._pressed).manhattanLength() > 6:
-            self._pressed = None
-            self.windowHandle().startSystemMove()
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self._pressed:
-            self._pressed = None
-            self._app.open(typing=True)
-
-    def contextMenuEvent(self, event):
-        self._app.menu.popup(event.globalPos())
 
 
 class Page(QWebEnginePage):
@@ -188,6 +127,7 @@ class App(QObject):
         self.assistant.listeners.append(self.happened.emit)
         self._spoken = self._from_pc = self.is_open = False
         self._page_is_ready, self._waiting = False, []
+        self._work, self._voice, self._question = "starting", "off", None
 
         def tell(kind, **more):
             self.happened.emit({"kind": kind, "text": "", **more})
@@ -223,8 +163,9 @@ class App(QObject):
         self._mute = self.menu.addAction("", self._toggle_mute)
         self.menu.addSeparator()
         self.menu.addAction("Quit Jarvis", qt.quit)
-        self.light = Light(self)
-        self.light.show()
+        self.bubble = Bubble(lambda: self.open(typing=True), self.menu)
+        self.bubble.show()
+        self.card = Card(lambda allowed: self._question and self.assistant.answer(self._question[0], allowed))
         self.tray = QSystemTrayIcon()
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(
@@ -293,12 +234,27 @@ class App(QObject):
             self._show_mic(event["open"])
         elif kind == "user":
             self._from_pc = event["source"] == "You"
-        elif kind == "approval" or (kind == "voice" and text == "listening"):
-            self.open(typing=False)
-            if kind == "voice":
+        elif kind == "state":
+            self._work = text
+        elif kind == "voice":
+            self._voice = text
+            if text == "listening":
                 self._warm_again()
-        self._send_to_page(event)
-        if not (self.settings["speak"] and self._from_pc):
+        elif kind == "level":
+            self.bubble.set_level(event["level"])
+        elif kind == "approval":
+            self._question = (event["id"], text)
+        elif kind == "approval_done":
+            self._question = None
+        if kind in ("state", "voice", "approval", "approval_done"):
+            self._show_corner()
+        if kind not in ("user", "text", "reply"):  # what was said is never written down on screen
+            self._send_to_page(event)
+        if not self._from_pc:
+            return
+        if not self.settings["speak"]:
+            if kind in ("reply", "error") and text:  # with the voice off, this is the only way to answer
+                self.tray.showMessage("Jarvis", text)
             return
         if kind == "approval":
             self.speaker.say("I need your approval for this.")
@@ -309,8 +265,18 @@ class App(QObject):
             if self._spoken and text.rstrip().endswith("?"):
                 self.listener.talk_now()  # it asked something, so the answer does not need the name
 
+    def _show_corner(self):
+        """The bubble shows what Jarvis is doing, and the card asks, unless the full window already does."""
+        state = "waiting" if self._work == "waiting" else self._voice if self._voice != "off" else self._work
+        self.bubble.set_state("idle" if self.is_open else state)
+        if self._question and not self.is_open:
+            if not self.card.isVisible():
+                self.card.ask(self._question[1], self.bubble)
+        else:
+            self.card.hide()
+
     def _show_mic(self, on):
-        self.light.set_on(on)
+        self.bubble.set_mic(on)
         picture = QPixmap(64, 64)
         picture.fill(Qt.GlobalColor.transparent)
         painter = QPainter(picture)
@@ -329,6 +295,7 @@ class App(QObject):
         self.is_open = True
         self.view.show()
         self.view.raise_()
+        self._show_corner()
         if typing:
             self.view.activateWindow()
             self.view.setFocus()
@@ -338,6 +305,7 @@ class App(QObject):
         """Close the window. Jarvis keeps waiting next to the clock, and a running job carries on."""
         self.is_open = False
         self.view.hide()
+        self._show_corner()
 
     def command(self, text, spoken):
         self._spoken = spoken
@@ -354,7 +322,6 @@ class App(QObject):
 
     def talk(self):
         self.speaker.stop()
-        self.open(typing=False)
         self.listener.talk_now()
 
     def stop(self):

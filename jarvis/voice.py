@@ -24,7 +24,8 @@ VOICE_FILES = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/mod
 VOICE_HASHES = {
     "kokoro-v1.0.onnx": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
-VOICE_SPEED = 0.95
+VOICE_SPEED = 1.15
+VOICE_RATE = 48000  # what sound cards use, so Windows does not have to convert it
 # The name as the speech model spells it in different accents: Jarvis, Javis, Jervis, Javas. It must start the sentence.
 WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu]'?(?:ss?|ce)\b\W*(.*)$", re.I | re.S)
 
@@ -38,6 +39,21 @@ def command_after_name(text):
     """'Hey Jarvis, open Spotify.' -> 'open Spotify.'; just the name -> ''; no name -> None."""
     match = WAKE.match(text)
     return match[1].strip() if match else None
+
+
+def speech_parts(text):
+    """A short first part, so he answers quickly, then long parts, because the voice flows better in one go."""
+    parts = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if not re.search(r"\w", sentence):
+            continue
+        if parts and len(parts[-1]) < (40 if len(parts) == 1 else 250):
+            parts[-1] += " " + sentence
+        else:
+            parts.append(sentence)
+    if parts and len(parts[0]) > 80 and (clause := re.match(r".{25,80}?[,;:](?=\s)", parts[0], re.S)):
+        parts[:1] = [clause[0], parts[0][clause.end():].strip()]
+    return parts
 
 
 def _voice_file(name):
@@ -69,22 +85,24 @@ class Speaker:
     def load(self):
         if not self._voice:
             self._voice = Kokoro(*(str(_voice_file(name)) for name in VOICE_HASHES))
-            # The tone of one voice with most of the livelier intonation of another.
+            # The tone of one voice with the livelier intonation of another.
             self._style = self._voice.get_voice_style("bm_george").copy()
             lively = self._voice.get_voice_style("am_fenrir")
-            self._style[..., 128:] += 0.85 * (lively[..., 128:] - self._style[..., 128:])
+            self._style[..., 128:] = lively[..., 128:]
         return self._voice
 
-    def sound(self, sentence):
-        """One sentence as samples and their rate."""
-        samples, rate = self.load().create(sentence, voice=self._style, speed=VOICE_SPEED, lang="en-gb")
-        samples = np.asarray(samples, "float32").ravel()
-        pitch = np.fft.rfftfreq(len(samples), 1 / rate)
-        soften = 1 / np.sqrt(1 + (pitch / 7500) ** 4)  # takes the metallic edge off
-        samples = np.fft.irfft(np.fft.rfft(samples) * soften, len(samples))
-        samples *= 0.11 / max(1e-4, np.sqrt(np.mean(samples ** 2)))
-        samples *= min(1, 0.97 / max(1e-4, np.abs(samples).max()))
-        return np.append(samples, np.zeros(int(0.25 * rate))).astype("float32"), rate
+    def sound(self, text):
+        """Samples at VOICE_RATE, ending in one natural pause."""
+        x, rate = self.load().create(text, voice=self._style, speed=VOICE_SPEED, lang="en-gb")
+        x = np.asarray(x, "float32").ravel()
+        loud = np.flatnonzero(np.abs(x) > 0.01 * np.abs(x).max())
+        x = x[max(0, loud[0] - rate // 100):loud[-1] + rate // 20]
+        pause = 0.2 if re.search(r"[.!?]\W*$", text) else 0.05  # hardly any in the middle of a sentence
+        x = np.append(x, np.zeros(int(pause * rate) + len(x) % 2, "float32"))
+        x = x[:len(x) // 2 * 2]
+        x = np.fft.irfft(np.fft.rfft(x), len(x) * VOICE_RATE // rate) * (VOICE_RATE / rate)
+        x *= 0.11 / np.sqrt(np.mean(x ** 2))
+        return (x * min(1, 0.97 / np.abs(x).max())).astype("float32")
 
     def say(self, text):
         if text := re.sub(r"[*_`#]", "", text).strip():
@@ -110,16 +128,31 @@ class Speaker:
                 self._on_change(False)
 
     def _play(self, text):
-        for sentence in re.split(r"(?<=[.!?])\s+", text):
-            if not re.search(r"\w", sentence):
-                continue
-            samples, rate = self.sound(sentence)
-            with sounddevice.OutputStream(samplerate=rate, channels=1, dtype="float32") as out:
-                for start in range(0, len(samples), 2048):
+        ready = queue.Queue()
+
+        def prepare():  # runs ahead of the sound, so there is no wait between sentences
+            try:
+                for part in speech_parts(text):
+                    if self._stop.is_set():
+                        break
+                    ready.put(self.sound(part))
+            except Exception:
+                logging.exception("Making speech failed")
+            finally:
+                ready.put(None)
+
+        threading.Thread(target=prepare, daemon=True).start()
+        part = ready.get()
+        if part is None:
+            return
+        with sounddevice.OutputStream(samplerate=VOICE_RATE, channels=1, dtype="float32", latency=0.15) as out:
+            while part is not None:
+                for start in range(0, len(part), 2048):
                     if self._stop.is_set():
                         out.abort()
                         return
-                    out.write(samples[start:start + 2048].copy())
+                    out.write(part[start:start + 2048].copy())
+                part = ready.get()
 
 
 class Listener:
