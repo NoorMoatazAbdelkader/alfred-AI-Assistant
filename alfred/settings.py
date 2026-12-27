@@ -14,6 +14,7 @@ DEFAULTS = {
     "server_port": 22,
     "phone_enabled": False,
     "phones": [],  # [{"name": ..., "token_hash": ...}]
+    "used": {},  # how often each movement of the window was seen
 }
 
 

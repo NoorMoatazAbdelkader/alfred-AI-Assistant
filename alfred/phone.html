@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#120303">
+<meta name="theme-color" content="#0a0219">
 <title>Alfred</title>
 <style>
-:root{--a:#ffc44d;--b:#ff3a24;--tx:#fff0d6}*{box-sizing:border-box}
+:root{--a:#d9c9ff;--b:#5b1ce7;--wine:#8a1738;--tx:#f6f0ff}*{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:#120303;color:var(--tx);font:16px/24px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom))}
+body{background:linear-gradient(200deg,#170637,#0a0219 45%,#13080c 75%,#36101d);color:var(--tx);font:16px/24px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--b)}
 #dot{width:16px;height:16px;border-radius:50%;background:var(--b);box-shadow:0 0 14px var(--b);flex:none}
-.busy #dot{animation:p 1s infinite alternate}.ask #dot{background:var(--a);box-shadow:0 0 14px var(--a)}@keyframes p{to{opacity:.35}}
+.busy #dot{animation:p 1s infinite alternate}.ask #dot{background:var(--wine);box-shadow:0 0 14px var(--wine)}@keyframes p{to{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.busy #dot{animation:none}}
 #state{color:var(--a);flex:1}
 #log{flex:1;overflow-y:auto;padding:12px 0}#log div{margin-bottom:12px;overflow-wrap:anywhere;white-space:pre-wrap}
-.you{color:var(--a)}.job{border-left:2px solid var(--b);padding-left:12px;font-size:15px}.bad{color:#ff9d8c}
-a.file{display:block;color:#1c0d02;background:var(--a);border-radius:6px;padding:12px;text-decoration:none;margin-bottom:12px;overflow-wrap:anywhere}
-button,.pick{font:inherit;min-height:48px;border-radius:6px;border:1px solid var(--b);background:#260806;color:var(--tx);padding:0 16px;display:inline-grid;place-items:center}
-.yes{background:var(--a);color:#1c0d02;border-color:var(--a)}
-input[type=text]{font:inherit;min-width:0;flex:1;height:48px;border-radius:6px;border:1px solid var(--b);background:#1c0605;color:var(--tx);padding:0 12px}
-.row{display:flex;gap:8px}#card{border:1px solid var(--a);border-radius:8px;padding:16px;margin-bottom:12px;max-height:60dvh;overflow-y:auto}
+.you{color:var(--a)}.job{border-left:2px solid var(--b);padding-left:12px;font-size:15px}.bad{color:#ffc9d8}
+a.file{display:block;color:#fff;background:var(--b);border-radius:14px;padding:12px;text-decoration:none;margin-bottom:12px;overflow-wrap:anywhere}
+button,.pick{font:inherit;min-height:48px;border-radius:14px;border:1px solid var(--b);background:#170637;color:var(--tx);padding:0 16px;display:inline-grid;place-items:center}
+.yes{background:linear-gradient(90deg,#360d8a,#7331fd);color:#fff}#card .yes{background:linear-gradient(90deg,#8a1738,#5f0626);border-color:var(--wine)}#card #no{background:#13080c;border-color:var(--wine)}#card .row button{min-height:64px}
+input[type=text]{font:inherit;min-width:0;flex:1;height:48px;border-radius:14px;border:1px solid var(--wine);background:#13080c;color:var(--tx);padding:0 12px}
+.row{display:flex;gap:8px}#card{border:1px solid var(--wine);background:linear-gradient(90deg,#5f0626,#36101d);border-radius:20px;padding:16px;margin-bottom:12px;max-height:60dvh;overflow-y:auto}
 #text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}#card .row button{flex:1}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px}.sr{position:absolute;opacity:0;width:1px;height:1px}[hidden]{display:none!important}
 .pick:focus-within{outline:2px solid var(--a)}

@@ -1,4 +1,4 @@
-"""The desktop app: the full window, hotkeys, and the wiring between the parts."""
+"""The desktop app: the overlay window, hotkeys, and the wiring between the parts."""
 import ctypes
 import json
 import logging
@@ -10,21 +10,40 @@ from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QCursor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QAbstractNativeEventFilter, QObject, QPointF, QRect, QRectF, Qt, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QCursor, QIcon, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from . import remote, settings as store
 from .brain import Assistant, ModelError, warm
-from .bubble import FLOATING, Bubble, Card, paint_microphone
 from .phone import Phone
 from .voice import CLOSE_WORDS, Listener, Speaker
 
 STOP_WORDS = re.compile(r"\W*(stop|cancel|never ?mind|be quiet|quiet)\W*", re.I)
+FLOATING = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
+
+
+def paint_microphone(painter, on):
+    """The microphone light next to the clock: bright when the microphone is open, dark and crossed out when not."""
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(1.6, 1.6)
+    painter.setPen(QPen(QColor("#d9c9ff" if on else "#8a1738"), 2))
+    painter.setBrush(QColor("#5b1ce7" if on else "#13080c"))
+    painter.drawEllipse(QRectF(3, 3, 34, 34))
+    ink = QColor("#ffffff" if on else "#c9bddf")
+    painter.setPen(QPen(ink, 2, c=Qt.PenCapStyle.RoundCap))
+    painter.setBrush(ink)
+    painter.drawRoundedRect(QRectF(17, 10, 6, 11), 3, 3)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawArc(QRectF(13, 12, 14, 13), 180 * 16, 180 * 16)
+    painter.drawLine(QPointF(20, 25), QPointF(20, 29))
+    if not on:
+        painter.setPen(QPen(QColor("#ffc9d8"), 2.5, c=Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(11, 29), QPointF(29, 11))
 
 
 class Page(QWebEnginePage):
@@ -64,12 +83,24 @@ class Bridge(QObject):
         self._app.stop()
 
     @Slot()
-    def hide(self):
-        self._app.hide()
+    def open(self):
+        self._app.open()
 
     @Slot()
-    def drag(self):
-        self._app.view.windowHandle().startSystemMove()
+    def close(self):
+        self._app.close()
+
+    @Slot()
+    def menu(self):
+        self._app.menu.popup(QCursor.pos())
+
+    @Slot(int, int, int, int)
+    def area(self, x, y, width, height):
+        self._app.view.setMask(QRegion(QRect(x, y, width, height) & self._app.view.rect()))
+
+    @Slot(str)
+    def gone(self, used):
+        self._app.gone(json.loads(used))
 
     @Slot(result=str)
     def settings(self):
@@ -112,7 +143,7 @@ class Hotkeys(QAbstractNativeEventFilter):
             if self.KEYS[msg.wParam][1] == "talk":
                 self._app.talk()
             else:
-                self._app.open(typing=True)
+                self._app.open()
             return True, 0
         return False, 0
 
@@ -128,7 +159,7 @@ class App(QObject):
         self.assistant.listeners.append(self.happened.emit)
         self._spoken = self._from_pc = self.is_open = False
         self._page_is_ready, self._waiting = False, []
-        self._work, self._voice, self._question = "starting", "off", None
+        self._work, self._voice, self._asking = "starting", "off", False
 
         def tell(kind, **more):
             self.happened.emit({"kind": kind, "text": "", **more})
@@ -141,12 +172,15 @@ class App(QObject):
             is_open=lambda: self.is_open)
         self.happened.connect(self._on_event)
 
+        # One see-through window over the whole screen. The page says which part of it Alfred really covers.
         self.view = QWebEngineView()
         self.view.setWindowFlags(FLOATING)
         self.view.setWindowTitle("Alfred")
         self.view.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.view.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.view.setGeometry(QApplication.primaryScreen().availableGeometry())
+        self.view.setMask(QRegion(0, 0, 1, 1))
         page = Page(self.view)
         page.setBackgroundColor(Qt.GlobalColor.transparent)
         self.view.setPage(page)
@@ -154,23 +188,22 @@ class App(QObject):
         self._channel = QWebChannel()
         self._channel.registerObject("bridge", self._bridge)
         page.setWebChannel(self._channel)
-        screen = QApplication.primaryScreen().availableGeometry()
-        self.view.resize(min(960, screen.width()), min(680, screen.height()))
-        self.view.move(screen.center() - self.view.rect().center())
         self.view.load(QUrl.fromLocalFile(str(Path(__file__).with_name("overlay.html"))))
 
+        # Darkens everything else while a question waits. Clicks go straight through it.
+        self.dim = QWidget(None, FLOATING | Qt.WindowType.WindowTransparentForInput)
+        self.dim.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.dim.setStyleSheet("background: #05020a")
+        self.dim.setWindowOpacity(0.6)
+
         self.menu = QMenu()
-        self.menu.addAction("Open Alfred (Ctrl+Alt+J)", lambda: self.open(typing=True))
+        self.menu.addAction("Open Alfred (Ctrl+Alt+J)", self.open)
         self._mute = self.menu.addAction("", self._toggle_mute)
         self.menu.addSeparator()
         self.menu.addAction("Quit Alfred", qt.quit)
-        self.bubble = Bubble(lambda: self.open(typing=True), self.menu)
-        self.bubble.show()
-        self.card = Card(lambda allowed: self._question and self.assistant.answer(self._question[0], allowed))
         self.tray = QSystemTrayIcon()
         self.tray.setContextMenu(self.menu)
-        self.tray.activated.connect(
-            lambda why: why == QSystemTrayIcon.ActivationReason.Trigger and self.open(typing=True))
+        self.tray.activated.connect(lambda why: why == QSystemTrayIcon.ActivationReason.Trigger and self.open())
         self._show_mic(False)
         self.tray.show()
 
@@ -178,7 +211,7 @@ class App(QObject):
         qt.installNativeEventFilter(self.hotkeys)
         if self.hotkeys.missing:
             tell("error", text="Another program already uses Ctrl+Alt+Space or Ctrl+Alt+J, so that shortcut is off.")
-        self.open(typing=False)
+        self._appear()
         threading.Thread(target=self._start_up, daemon=True).start()
 
     def _start_up(self):
@@ -194,14 +227,10 @@ class App(QObject):
         step("Hearing", self.listener.load)
         if self.settings["phone_enabled"]:
             step("The phone page", self.phone.start)
-        self._send_state("Loading the AI into the graphics card")
         step("The AI", lambda: warm(self.settings["model"]))
         self.assistant.emit("state", "idle")
         if self.settings["listen"]:
             self.listener.listen_for_name(True)
-
-    def _send_state(self, text):
-        self.happened.emit({"kind": "starting", "text": text})
 
     def _warm_again(self):
         """The AI leaves the graphics card after 30 quiet minutes; fetch it back while the user is still talking."""
@@ -222,6 +251,7 @@ class App(QObject):
 
     def page_ready(self):
         self._page_is_ready = True
+        self._send_to_page({"kind": "used", "used": self.settings["used"]})
         waiting, self._waiting = self._waiting, []
         for event in waiting:
             self._send_to_page(event)
@@ -241,14 +271,20 @@ class App(QObject):
             self._voice = text
             if text == "listening":
                 self._warm_again()
-        elif kind == "level":
-            self.bubble.set_level(event["level"])
         elif kind == "approval":
-            self._question = (event["id"], text)
+            self._asking = True
         elif kind == "approval_done":
-            self._question = None
-        if kind in ("state", "voice", "approval", "approval_done"):
-            self._show_corner()
+            self._asking = False
+        elif kind == "error" and self._work == "starting":
+            self.tray.showMessage("Alfred", text)
+        if kind in ("state", "voice", "approval") and not self._is_quiet():
+            self._appear()
+        if self._asking and self._from_pc and not self.dim.isVisible():
+            self.dim.setGeometry(self.view.screen().geometry())
+            self.dim.show()
+            self.view.raise_()
+        elif not self._asking:
+            self.dim.hide()
         if kind not in ("user", "text", "reply"):  # what was said is never written down on screen
             self._send_to_page(event)
         if not self._from_pc:
@@ -266,22 +302,30 @@ class App(QObject):
             if self._spoken and text.rstrip().endswith("?"):
                 self.listener.talk_now()  # it asked something, so the answer does not need the name
 
-    def _show_corner(self):
-        """The bubble shows what Alfred is doing, and the card asks, unless the full window already does."""
-        state = "waiting" if self._work == "waiting" else self._voice if self._voice != "off" else self._work
-        self.bubble.set_state("idle" if self.is_open else state)
-        if self._question and not self.is_open:
-            if not self.card.isVisible():
-                self.card.ask(self._question[1], self.bubble)
-        else:
-            self.card.hide()
+    def _is_quiet(self):
+        return self._work == "idle" and self._voice == "off" and not self._asking and not self.is_open
+
+    def _appear(self):
+        """Alfred is only on screen while he has something to do, on the screen where the mouse is."""
+        if not self.view.isVisible():
+            screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
+            self.view.setGeometry(screen.availableGeometry())
+            self.view.show()
+        self.view.raise_()
+
+    def gone(self, used):
+        """The page has faded out."""
+        if self._is_quiet():
+            self.view.hide()
+        if used != self.settings["used"]:
+            self.settings["used"] = used  # movements get shorter the more often they are seen
+            store.save(self.settings)
 
     def _show_mic(self, on):
-        self.bubble.set_mic(on)
         picture = QPixmap(64, 64)
         picture.fill(Qt.GlobalColor.transparent)
         painter = QPainter(picture)
-        paint_microphone(painter, 64, on)
+        paint_microphone(painter, on)
         painter.end()
         self.tray.setIcon(QIcon(picture))
         self.tray.setToolTip("Alfred, microphone " + ("on" if on else "off"))
@@ -289,24 +333,17 @@ class App(QObject):
 
     # --- commands ---
 
-    def open(self, typing):
-        if not self.view.isVisible():
-            screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
-            self.view.move(screen.availableGeometry().center() - self.view.rect().center())
+    def open(self):
         self.is_open = True
-        self.view.show()
-        self.view.raise_()
-        self._show_corner()
-        if typing:
-            self.view.activateWindow()
-            self.view.setFocus()
-            self._send_to_page({"kind": "focus", "text": ""})
+        self._appear()
+        self.view.activateWindow()
+        self.view.setFocus()
+        self._send_to_page({"kind": "window", "text": "", "open": True, "focus": True})
 
-    def hide(self):
-        """Close the window. Alfred keeps waiting next to the clock, and a running job carries on."""
+    def close(self):
+        """Alfred leaves the screen but keeps waiting for his name, and a running job carries on."""
         self.is_open = False
-        self.view.hide()
-        self._show_corner()
+        self._send_to_page({"kind": "window", "text": "", "open": False})
 
     def command(self, text, spoken):
         self._spoken = spoken
@@ -314,11 +351,12 @@ class App(QObject):
             self.speaker.stop()
             if self.assistant.state == "waiting":
                 self.assistant.stop()  # nobody can see the question any more, so the answer is no
-            self.hide()
+            self.close()
         elif STOP_WORDS.fullmatch(text):
             self.stop()
         else:
             self.speaker.stop()
+            self.close()
             self.assistant.submit(text)
 
     def talk(self):
@@ -326,6 +364,7 @@ class App(QObject):
         self.listener.talk_now()
 
     def stop(self):
+        self.listener.cancel()
         self.speaker.stop()
         self.assistant.stop()
 
@@ -380,7 +419,7 @@ def main():
     server.listen("alfred-overlay")
 
     app = App(qt)
-    server.newConnection.connect(lambda: (server.nextPendingConnection().deleteLater(), app.open(typing=True)))
+    server.newConnection.connect(lambda: (server.nextPendingConnection().deleteLater(), app.open()))
     qt.exec()
 
 

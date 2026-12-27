@@ -1,7 +1,11 @@
+import time
+from threading import Event, Thread
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
-from alfred.voice import BACKUP_TONE, CLOSE_WORDS, Speaker, clearer, command_after_name, speech_parts
+from alfred.voice import BACKUP_TONE, CLOSE_WORDS, Listener, Speaker, clearer, command_after_name, speech_parts
 
 
 @pytest.mark.parametrize("heard,command", [
@@ -48,3 +52,38 @@ def test_backup_voice_takes_over(monkeypatch):
     monkeypatch.setattr(Speaker, "_load_voice", lambda self: fails)  # no room later on
     speaker = Speaker(None)
     assert len(speaker.sound("Hello.")) > 40000 and speaker._voice is not fails
+
+
+def test_stop_ends_listening_and_the_next_talk_still_works(monkeypatch):
+    class QuietMicrophone:
+        def __init__(self, blocksize, callback, **_):
+            self.on, self.send = True, lambda: callback(np.zeros((blocksize, 1), "float32"))
+
+        def __enter__(self):
+            def run():
+                while self.on:
+                    self.send()
+                    time.sleep(0.005)
+            Thread(target=run, daemon=True).start()
+
+        def __exit__(self, *_):
+            self.on = False
+
+    monkeypatch.setattr("alfred.voice.sounddevice.InputStream", QuietMicrophone)
+    monkeypatch.setattr(Listener, "load", lambda self: None)
+    states = []
+
+    def wait_for(state):
+        end = time.monotonic() + 3
+        while state not in states and time.monotonic() < end:
+            time.sleep(0.01)
+        assert state in states
+        states.clear()
+
+    listener = Listener(SimpleNamespace(speaking=Event()), print, states.append, print, print, print)
+    listener.cancel()  # nothing to stop yet, and it must not spoil the next talk
+    for _ in range(2):
+        listener.talk_now()
+        wait_for("listening")
+        listener.cancel()
+        wait_for("off")

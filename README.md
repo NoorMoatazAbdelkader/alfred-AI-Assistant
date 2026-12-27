@@ -16,21 +16,21 @@ This downloads about 14 GB and puts a **Alfred** icon on the desktop.
 | To | Do this |
 |---|---|
 | Start | Double-click **Alfred** on the desktop |
-| Talk | He stays a small bubble in the corner. Say "Alfred, zip the invoices folder in Documents", or "Alfred" and wait for "Yes?" |
+| Talk | Say "Alfred, zip the invoices folder in Documents", or "Alfred" and wait for "Yes?" |
 | Talk without the name | Ctrl+Alt+Space |
-| Open the full window, to type or see the jobs | Click the bubble, or Ctrl+Alt+J |
+| Type, or see the jobs | Ctrl+Alt+J, or click the icon next to the clock. Scroll the jobs for older ones |
 | Stop it | Say "Alfred, stop" while it works, or press the square button |
-| Close the window | Say "close" or "I'm done" (no name needed while it is open), press Esc, or wait 20 seconds. Alfred stays next to the clock |
-| Turn the microphone off | Right-click the bubble |
-| Quit | Right-click the bubble, then **Quit Alfred** |
+| Close the window | Say "close" or "I'm done" (no name needed while it is open), press Esc, or wait 20 seconds |
+| Turn the microphone off | Right-click the icon next to the clock |
+| Quit | Right-click the icon next to the clock, then **Quit Alfred** |
 
-The bubble has **gold in it while the microphone is open**, and a crossed-out microphone when it is off. It grows while Alfred listens, thinks, works or speaks. Sound is checked on this PC and never saved or sent. Alfred does not listen while it is speaking.
+Alfred is only on screen when you say his name, press a shortcut or give him a job. He leaves by himself when he is done, and you can drag him anywhere. The icon next to the clock is always there: **purple while the microphone is open**, dark and crossed out when it is off. Windows may keep it behind the ^ arrow; drag it out to see it all the time. Sound is checked on this PC and never saved or sent. Alfred does not listen while it is speaking.
 
 It can find, list, read, open, move, rename, zip, unzip and delete files; open, switch, minimize, maximize and close apps; control music and volume; open a website; and send files to your server or phone.
 
 ## What it asks first
 
-Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. A small card opens beside the bubble and you must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.
+Deleting (always to the Recycle Bin), replacing a file, sending a file off the PC, opening a website, and every server command. Alfred turns wine red, the rest of the screen goes dark, and you must click **Allow**; your voice cannot approve. It only works inside your user folder, and never in hidden folders, AppData or its own folder. It cannot run commands on this PC.
 
 ## Connect the home server
 
@@ -39,7 +39,7 @@ Alfred uses Windows' own SSH with a key, so it never needs your server password.
 1. Make a key, if you have none (press Enter at each question): `ssh-keygen -t ed25519`
 2. Copy it to a Linux server; you type the server password here: `type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh sam@192.168.1.20 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`
 3. Check that this signs in without a password: `ssh sam@192.168.1.20`
-4. In Alfred, open Settings and enter `sam@192.168.1.20`.
+4. In Alfred, open Settings, **Phone and server**, and enter `sam@192.168.1.20`.
 
 Files arrive in `alfred-inbox` in your home folder on the server, in a new folder each time.
 
@@ -47,10 +47,10 @@ Files arrive in `alfred-inbox` in your home folder on the server, in a new folde
 
 1. Windows blocks other devices by default. Run this once in PowerShell **as administrator**. It lets only your home network reach only this page:
    `New-NetFirewallRule -DisplayName "Alfred phone page" -Direction Inbound -Protocol TCP -LocalPort 8765 -RemoteAddress LocalSubnet -Action Allow`
-2. Press the phone button in Alfred and scan the code, on the same Wi-Fi.
+2. In Alfred, open Settings, **Phone and server**, **Connect a phone**, and scan the code, on the same Wi-Fi.
 3. The phone warns about the certificate, because this PC made it itself. Check the address matches the one Alfred shows, then continue.
 
-Use the microphone on the phone's keyboard to dictate. Files you send from the phone arrive in `Downloads\From phone`. Remove a phone in Settings.
+Use the microphone on the phone's keyboard to dictate. Files you send from the phone arrive in `Downloads\From phone`. Remove a phone in the same place.
 
 ## Good to know
 
@@ -58,7 +58,7 @@ Use the microphone on the phone's keyboard to dictate. Files you send from the p
 - With the AI and the voice, Alfred uses about 10 GB of graphics memory. Quit him before a heavy game. If the voice finds no room, he uses a simpler backup voice until the next start.
 - The voice is `alfred/voice.wav`, spoken by Chatterbox Turbo. The sample was made from a written description, not from a real person.
 - Games in exclusive full screen hide the overlay. Use borderless window mode.
-- The local AI can be wrong and knows nothing recent. The **Jobs** list shows what was really done.
+- The local AI can be wrong and knows nothing recent. The jobs above the typing box show what was really done.
 - Settings, models and the log are in `C:\Users\MH\.alfred`. The log records errors, not your commands.
 
 ## Tests

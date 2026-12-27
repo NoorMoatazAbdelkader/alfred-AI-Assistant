@@ -118,7 +118,7 @@ class Speaker:
                     self._voice = self._load_backup()
 
     def _load_voice(self):
-        from chatterbox.tts_turbo import ChatterboxTurboTTS  # takes seconds, and the bubble should not wait for it
+        from chatterbox.tts_turbo import ChatterboxTurboTTS  # takes seconds, and the window should not wait for it
         folder = DATA / "models" / "chatterbox-turbo"
         if not (folder / "ready").exists():
             snapshot_download(**VOICE_MODEL, local_dir=folder)
@@ -230,6 +230,7 @@ class Listener:
         self._model = None
         self._always = False
         self._talk = threading.Event()  # take the next sentence without the name
+        self._cancel = threading.Event()
         self._open = threading.Event()
         threading.Thread(target=self._run, daemon=True).start()
 
@@ -247,7 +248,12 @@ class Listener:
             self._talk.clear()
             self._open.clear()
 
+    def cancel(self):
+        """Forget the sentence that is being heard now."""
+        self._cancel.set()
+
     def talk_now(self):
+        self._cancel.clear()
         self._talk.set()
         self._open.set()
 
@@ -296,6 +302,12 @@ class Listener:
                     awake, named, audio = True, False, audio[:0]
                     deadline = time.monotonic() + WAIT_SECONDS
                     self._on_state("listening")
+                if self._cancel.is_set():
+                    self._cancel.clear()
+                    if awake:
+                        awake, checked, audio = False, False, audio[:0]
+                        self._finish()
+                        continue
                 audio = np.concatenate([audio, block])
                 if awake:
                     self._on_level(min(1.0, float(np.sqrt(np.mean(block ** 2))) * 12))
