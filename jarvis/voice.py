@@ -26,6 +26,9 @@ VOICE_HASHES = {
     "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
 VOICE_SPEED = 1.15
 VOICE_RATE = 48000  # what sound cards use, so Windows does not have to convert it
+# Hz and dB. The voice is boomy, with a hole from 300 to 2000 Hz, which sounds like it is under water. Measured against
+# four clear voices of the same model.
+VOICE_TONE = ((90, 125, 200, 315, 2000, 3150, 5000, 8000, 9500), (-5, -5, -1, 5.5, 5.5, 2.5, 1.5, 1.5, 5))
 # The name as the speech model spells it in different accents: Jarvis, Javis, Jervis, Javas. It must start the sentence.
 WAKE = re.compile(r"^\W*(?:(?:hey|hi|hello|ok|okay|yo)\W+)?j[ae]h?r?v[iaeu]'?(?:ss?|ce)\b\W*(.*)$", re.I | re.S)
 
@@ -54,6 +57,22 @@ def speech_parts(text):
     if parts and len(parts[0]) > 80 and (clause := re.match(r".{25,80}?[,;:](?=\s)", parts[0], re.S)):
         parts[:1] = [clause[0], parts[0][clause.end():].strip()]
     return parts
+
+
+def clearer(x, rate):
+    """The voice at VOICE_RATE with its tone corrected, and with the highs above 10 kHz that the model leaves out."""
+    size = len(x) * VOICE_RATE // rate
+    hz = np.fft.rfftfreq(size, 1 / VOICE_RATE)
+    sound = np.zeros(len(hz), complex)
+    sound[:len(x) // 2] = np.fft.rfft(x)[:len(x) // 2]
+    sound *= 10 ** (np.interp(np.log(hz + 1), np.log(VOICE_TONE[0]), VOICE_TONE[1]) / 20)
+    sound[hz >= 9500] = 0
+    source = sound.copy()
+    for shift, volume in ((4500, 0.4), (9000, 0.15)):  # copies of 5 to 9.5 kHz, quieter the higher they go
+        bins = round(shift * size / VOICE_RATE)
+        band = (hz >= 5000 + shift) & (hz < 9500 + shift)
+        sound[band] = source[np.flatnonzero(band) - bins] * volume
+    return np.fft.irfft(sound, size) * (VOICE_RATE / rate)
 
 
 def _voice_file(name):
@@ -89,18 +108,19 @@ class Speaker:
             self._style = self._voice.get_voice_style("bm_george").copy()
             lively = self._voice.get_voice_style("am_fenrir")
             self._style[..., 128:] = lively[..., 128:]
+            self._style[:18] = self._style[18]  # the styles meant for a single word sound flat and robotic
         return self._voice
 
     def sound(self, text):
         """Samples at VOICE_RATE, ending in one natural pause."""
-        x, rate = self.load().create(text, voice=self._style, speed=VOICE_SPEED, lang="en-gb")
+        x, rate = self.load().create(text, voice=self._style, speed=VOICE_SPEED if len(text) > 12 else 1.0, lang="en-gb")
         x = np.asarray(x, "float32").ravel()
         loud = np.flatnonzero(np.abs(x) > 0.01 * np.abs(x).max())
         x = x[max(0, loud[0] - rate // 100):loud[-1] + rate // 20]
         pause = 0.2 if re.search(r"[.!?]\W*$", text) else 0.05  # hardly any in the middle of a sentence
         x = np.append(x, np.zeros(int(pause * rate) + len(x) % 2, "float32"))
         x = x[:len(x) // 2 * 2]
-        x = np.fft.irfft(np.fft.rfft(x), len(x) * VOICE_RATE // rate) * (VOICE_RATE / rate)
+        x = clearer(x, rate)
         x *= 0.11 / np.sqrt(np.mean(x ** 2))
         return (x * min(1, 0.97 / np.abs(x).max())).astype("float32")
 

@@ -1,6 +1,7 @@
+import numpy as np
 import pytest
 
-from jarvis.voice import CLOSE_WORDS, command_after_name, speech_parts
+from jarvis.voice import CLOSE_WORDS, clearer, command_after_name, speech_parts
 
 
 @pytest.mark.parametrize("heard,command", [
@@ -27,3 +28,12 @@ def test_speech_is_joined_into_flowing_parts():
     assert speech_parts(" ... ") == []
     long = "The sky looks blue because of the air, which scatters blue light far more than it scatters red light."
     assert speech_parts(long) == ["The sky looks blue because of the air,", long.split(", ")[1]]
+
+
+def test_clearer_voice_keeps_its_length_and_gains_highs():
+    noise = np.random.default_rng(0).normal(0, 0.1, 24000)
+    y = clearer(noise, 24000)
+    power = np.abs(np.fft.rfft(y)) ** 2  # one bin is one Hz
+    assert len(y) == 48000 and np.isfinite(y).all()
+    assert power[10000:13000].mean() > 1e-3 * power[5000:9000].mean()
+    assert power[600:1500].mean() > 5 * power[60:120].mean()
