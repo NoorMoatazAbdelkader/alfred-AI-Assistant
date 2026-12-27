@@ -482,9 +482,9 @@ else if(busy(act)&&state!=='open')y=v*20*edge;
 else{y=Math.sin(u*7+t*.9)*9+v*5;lit=.55}
 const p=Q[i],tx=out?W-(x0+(x1-x0)*u):orb[0]-(f[0]*c+f[2]*s)*R,ty=out?mid+y:cy+(f[1]-z*.2)*R;p[0]+=(tx-p[0])*.17;p[1]+=(ty-p[1])*.24;
 if(!room)continue;g.globalAlpha=Math.max(.08,lit)*spread;g.fillStyle=n%3&&lit>.5?(u<.55?'#e3ecf6':hot):col(.95,1-u);g.fillRect(W-p[0],p[1],1.9,1.9)}}
-/* 60 pictures a second at most, and none at all while he is away */
+/* 60 pictures a second at most, 30 on a dashboard that is only being looked at, and none at all while he is away */
 function run(){if(running)return;running=true;last=0;requestAnimationFrame(frame)}
-function frame(ms){if(gone){running=false;return}if(ms-last>(still?200:15)){t+=last?Math.min(.05,(ms-last)/1000):.016;last=ms;draw()}requestAnimationFrame(frame)}
+function frame(ms){if(gone){running=false;return}if(ms-last>(still?200:onDash()&&!busy(act)?32:15)){t+=last?Math.min(.05,(ms-last)/1000):.016;last=ms;draw()}requestAnimationFrame(frame)}
 
 listJobs();
 new QWebChannel(qt.webChannelTransport,ch=>{bridge=ch.objects.bridge;bridge.event.connect(j=>on(JSON.parse(j)));bridge.ready();show()});
