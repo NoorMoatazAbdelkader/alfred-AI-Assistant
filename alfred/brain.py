@@ -51,6 +51,9 @@ Rules:
 - The user saying what they did, such as "I prayed Asr", "I drank water" or "I took my vitamins" (name: all), is a request to write it down: answer with the action call itself, not with words.
 - You run offline and cannot look things up online. Say so when a question needs current information."""
 
+OWN_CARDS = """
+- The user also made these cards for their dashboard: {cards}. Write down what the user did or wants on them too: log_done with kind other for a line on a checklist or list, log_amount for a counter, add_todo with the card's name for a list, start_timer for a timer. my_day shows what is on them."""
+
 
 class ModelError(Exception):
     pass
@@ -214,7 +217,11 @@ class Assistant:
         self._trim()
         system = {"role": "system", "content": PROMPT.format(
             now=f"{datetime.now():%A %d %B %Y, %H:%M}", home=actions.HOME)}
-        tools = [a["schema"] for a in actions.ACTIONS.values()]
+        daily = self._context.daily
+        if daily and (own := daily.about_cards()):
+            system["content"] += OWN_CARDS.format(cards=own)
+        unused = daily.not_needed() if daily else {}
+        tools = [a["schema"] for name, a in actions.ACTIONS.items() if name not in unused]
         acted, nudge = False, []
         for _ in range(MAX_STEPS):
             self.emit("state", "thinking")

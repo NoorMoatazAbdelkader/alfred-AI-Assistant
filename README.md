@@ -43,11 +43,26 @@ It can find, list, read, open, move, rename, zip, unzip and delete files; open, 
 
 Say "Alfred, open the dashboard", press Ctrl+Alt+D, or right-click the icon next to the clock. It shows the prayer times with a countdown, water, meals and walks, vitamins, today's workout, a to-do list, and how busy the PC is. The pencil on a card changes it.
 
-Reminders appear in the corner and are said aloud. Answer with the buttons, or say "Alfred, done" or "Alfred, later". You can also tell him: "I drank 300 ml", "I prayed Asr", "I just finished lunch". A meal you report starts the wait for its walk; otherwise he uses the usual meal time.
+Press Customize to make it your own: drag the cards into any order, make them wider or higher, hide the ones you do not need, and add as many as you like (up to 40 in all):
+
+| Card | What it is for |
+|---|---|
+| Checklist | Things to tick off every day, with a reminder if you give them a time |
+| Counter | Pages, coffees or push-ups, with a goal and reminders if you want them |
+| List | Shopping, films, ideas. What you tick off leaves the list the next day |
+| Note | Anything you want to keep in sight |
+| Countdown | The days until an exam or a trip |
+| Timer | Study, cooking, a break |
+| Weekly plan | Classes, chores or meals, a different text for every day |
+| Shortcuts | Buttons that open websites, folders and programs |
+
+A hidden card keeps what is in it, but does not remind you.
+
+Reminders appear in the corner and are said aloud. Answer with the buttons, or say "Alfred, done" or "Alfred, later". You can also tell him: "I drank 300 ml", "I prayed Asr", "I just finished lunch". Your own cards work too: "I read 12 pages", "add eggs to my shopping list", "start the study timer". A meal you report starts the wait for its walk; otherwise he uses the usual meal time.
 
 Prayer times are calculated on the PC, without the internet. They start from the PC's time zone, so choose your city and compare one day with your mosque; every prayer can be moved by some minutes. A day ends at 3:00 at night, or at Fajr if that is earlier. Reminders only work while Alfred is running.
 
-What you ticked today is in `daily.json` in the `.alfred` folder in your user folder. Only today is kept.
+What you ticked today, your lists and your notes are in `daily.json` in the `.alfred` folder in your user folder. Of what you tick and count, only today is kept.
 
 ## What it asks first
 

@@ -9,6 +9,7 @@ from collections import deque
 from pathlib import Path
 
 from . import remote, windows
+from .daily import match_name
 
 HOME = Path.home().resolve()
 PROJECT = Path(__file__).resolve().parents[1]
@@ -354,7 +355,7 @@ def open_website(context, address):
 
 # --- the user's day ---
 
-@action("See the user's day: the time, prayer times and the next prayer, water, vitamins, meals and walks, workout, to-do list.")
+@action("See the user's day: the time, prayer times and the next prayer, water, vitamins, meals and walks, workout, to-do list, and the user's own cards such as lists, counters, notes and countdowns.")
 def my_day(context):
     return context.daily.summary()
 
@@ -381,17 +382,22 @@ def log_workout(context):
     return "Workout marked as done"
 
 
-@action("Write down that the user prayed, took a vitamin, ate a meal or finished a to-do.",
-        kind=("What it was", ["prayer", "vitamin", "meal", "todo"]),
+@action("Write down that the user prayed, took a vitamin, ate a meal, finished a to-do, or did something from one of their own checklists or lists.",
+        kind=("What it was. other: something from the user's own cards", ["prayer", "vitamin", "meal", "todo", "other"]),
         name="Its name in the user's words, for example Asr, zinc, dinner or buy milk. For vitamins, all means every one of today")
 def log_done(context, kind, name):
     daily = context.daily
-    if kind == "vitamin" and name.strip().lower() in ("", "all", "vitamins", "my vitamins", "all vitamins"):
+    if kind == "vitamin" and daily.shows("vitamins") and name.strip().lower() in ("", "all", "vitamins", "my vitamins", "all vitamins"):
         left = [v for v in daily.view()["vitamins"] if not v["done"]]
         for v in left:
             daily.mark("vitamin", v["id"])
         return f"Marked as taken: {', '.join(v['name'] for v in left) or 'nothing was left for today'}"
-    found = _named(daily, kind, name)
+    found = kind != "other" and daily.find(kind, name)
+    if not found and (line := match_name(daily.own_lines(), name, lambda r: (r["name"],))):  # it is easy to mix up the lists
+        if not line["done"]:
+            daily.mark(line["what"], line["key"])
+        return f"{line['name']}: marked as done"
+    found = found or _named(daily, kind, name)
     if kind == "meal":
         if not found["state"]:
             daily.mark("meal", found["id"])
@@ -413,18 +419,59 @@ def start_walk(context, meal):
     return f"Walk after {found['name'].lower()} started"
 
 
-def _named(daily, kind, name):
-    found = daily.find(kind, name)
+@action("Add an amount to one of the user's own counters, for example pages read or cups of coffee.",
+        card="The counter's name", amount="Only the number, for example 10. Leave empty when the user gives no number")
+def log_amount(context, card, amount=""):
+    daily = context.daily
+    found = _own_card(daily, card, "counter")
+    number = re.fullmatch(r"\s*(?:(\d{1,7}(?:[.,]\d+)?)\D*)?", amount)
+    if not number or number[1] and not 0.01 <= float(number[1].replace(",", ".")) <= 1_000_000:
+        raise Refused("Nothing was saved. Give the amount as a number.")
+    daily.mark("counter", f"{found['id']}:{(number[1] or '').replace(',', '.')}")
+    now = daily.find_own(found["title"], "counter")
+    return f"{found['title']} written down. Today: {now['total']}" + (f" of {now['goal']}" if now["goal"] else "") + f" {now['unit']}".rstrip()
+
+
+@action("Start one of the user's own timers.", card="The timer's name")
+def start_timer(context, card):
+    found = _own_card(context.daily, card, "timer")
+    if not found["until"]:
+        context.daily.mark("timer", f"{found['id']}:")
+    return f"{found['title']} is running, for {found['minutes']} minutes" if not found["until"] else f"{found['title']} was already running"
+
+
+def _own_card(daily, name, kind):
+    cards = daily.own(kind)
+    found = daily.find_own(name, kind)
+    if not found and len(cards) == 1 and re.fullmatch(rf"\W*(?:(?:my|the)\W+)?(?:{kind})?\W*", name, re.I):
+        found = cards[0]  # "start the timer" is clear when there is only one
     if not found:
-        names = [r.get("name") or r.get("text") for r in daily.view()[kind + "s"] if r.get("counts", True)]
+        names = ", ".join(c["title"] for c in cards)
+        raise Refused(f"Nothing was saved. Ask the user which one: {names}." if names else f"Nothing was saved. There is no {kind} on the dashboard.")
+    return found
+
+
+def _named(daily, kind, name):
+    found = kind != "other" and daily.find(kind, name)
+    if not found:
+        rows = daily.own_lines() if kind == "other" else daily.view()[kind + "s"] if daily.shows(kind + "s") else []
+        names = [r.get("name") or r.get("text") for r in rows if r.get("counts", True)]
         raise Refused(f"Nothing was saved. Ask the user which one: {', '.join(names)}." if names else "Nothing was saved. There are none on the dashboard today.")
     return found
 
 
-@action("Add something to the user's to-do list.", text="What to do")
-def add_todo(context, text):
+@action("Add something to the user's to-do list, or to one of their own lists.", text="What to add",
+        card="Only for one of the user's own lists: its name. Leave empty for the to-do list")
+def add_todo(context, text, card=""):
     if not text.strip():
         raise Refused("What should be on the list?")
+    daily, lists = context.daily, context.daily.own("list")
+    if (card.strip() and not re.fullmatch(r"\W*(?:my |the )?to.?dos?(?: list)?\W*", card, re.I)) or not daily.shows("todos"):
+        found = lists[0] if not card.strip() and len(lists) == 1 else _own_card(daily, card, "list")
+        daily.mark("list.add", f"{found['id']}:{text}")
+        if len(daily.find_own(found["title"], "list")["items"]) == len(found["items"]):
+            raise Refused("That list is full.")
+        return f"Added to {found['title']}: {text.strip()[:200]}"
     before = len(context.daily.view()["todos"])
     context.daily.mark("add_todo", text)
     if len(context.daily.view()["todos"]) == before:

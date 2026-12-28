@@ -125,6 +125,31 @@ class Bridge(QObject):
     def saveDay(self, text):
         return self._app.daily.configure(json.loads(text))
 
+    @Slot(str)
+    def arrange(self, text):
+        self._app.daily.arrange(json.loads(text))
+
+    @Slot(str, result=str)
+    def saveCard(self, text):
+        return self._app.daily.save_card(json.loads(text))
+
+    @Slot(str)
+    def removeCard(self, card_id):
+        self._app.daily.remove_card(card_id)
+
+    @Slot(str, str, result=str)
+    def openLink(self, card_id, item_id):
+        """Only what the user typed in as a shortcut, and only from a click: the assistant has no action for it."""
+        try:
+            if not (target := self._app.daily.link(card_id, item_id)):
+                return "Not found"
+            os.startfile(target)
+        except OSError:
+            logging.exception("A shortcut did not open")
+            return "Not found"
+        self._app.close()  # or he covers what was just opened
+        return ""
+
     @Slot(str, str)
     def remind(self, key, choice):
         self._app.answer_reminder(key, choice)

@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--tx);font:15px/22px Bahnschrift,"Segoe UI",sans-serif;user-select:none}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 
@@ -80,13 +80,14 @@ label{font-size:14px;line-height:20px}label input{margin-top:4px}
 #url{overflow-wrap:anywhere}
 
 /* the dashboard */
-#dash{left:16px;top:16px;width:min(1008px,calc(100vw - 64px));max-height:calc(100vh - 136px);overflow-y:auto;scrollbar-width:none}
+#dash{left:16px;top:16px;width:min(1008px,calc(100vw - 64px));max-height:calc(100vh - 136px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#105596 transparent}
 #dash h2,#dash h3,#dash p{margin:0;font-weight:600}
 .top{display:flex;justify-content:space-between;align-items:center;padding:4px 12px 12px;text-shadow:var(--ink)}
 .top h2{font-size:22px;line-height:28px}.top p{font-size:14px;line-height:20px;font-weight:400}
-.top div:last-child{text-align:right}
+.top #d-right{text-align:right;margin-left:auto}
+#d-custom{margin-left:20px;display:flex;align-items:center;gap:8px;min-width:0}#d-custom svg{width:18px;height:18px}
 .num{font-variant-numeric:tabular-nums}
-#d-prayers{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:8px}
+#d-prayers{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .prayer{height:72px;border-radius:16px;background:#020619ad;box-shadow:inset 0 0 0 1px #4c6a8644;padding:0 14px;display:grid;grid-template-columns:1fr 24px;align-items:center;text-align:left;font-size:14px;line-height:20px}
 .prayer b{display:block;font-size:16px;line-height:22px;font-weight:600}
 button.prayer:hover{background:#0d3a6b}
@@ -94,7 +95,8 @@ button.prayer:hover{background:#0d3a6b}
 .prayer .tick,.item .tick{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #b3c4d8;display:grid;place-items:center;flex:none}
 .tick svg{width:16px;height:16px;opacity:0;filter:blur(5px);transform:scale(.5);transition:opacity 200ms,filter 200ms,transform 240ms var(--grow);stroke-width:2.6}
 [aria-pressed=true]>.tick{background:#1f67ab;box-shadow:none}[aria-pressed=true]>.tick svg{opacity:1;filter:none;transform:none}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;grid-auto-rows:232px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;grid-auto-rows:72px;grid-auto-flow:dense}
+.tiles>*{position:relative;grid-row:span 3;grid-column:span var(--wide,1)}.tiles>.high{grid-row:span 6}.tiles>[data-card=prayers]{grid-row:span 1;grid-column:1/-1}
 .tile{position:relative;overflow:hidden;border-radius:20px;background:#020619ad;box-shadow:inset 0 0 0 1px #4c6a8644;padding:14px 16px;display:flex;flex-direction:column}
 .tile>*{position:relative}
 .tile h3{font-size:16px;line-height:24px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px!important}
@@ -109,13 +111,29 @@ button.item:hover{background:#0d3a6b}
 .big{height:56px;border-radius:14px;background:linear-gradient(90deg,#105596,#1f67ab);font-size:16px;font-weight:600;flex:1}.big:hover{filter:brightness(1.12)}
 .pair2{display:flex;gap:8px}
 .pair2 .edit{width:56px;height:56px;margin:0;background:#081c38;border-radius:14px}
-#water::before{content:'';position:absolute;left:0;right:0;bottom:0;height:100%;background:linear-gradient(90deg,#0b3358e6,#105596e6);transform:translateY(calc(100% - var(--fill,0%)));transition:transform 500ms var(--out)}
-#water .amount{flex:1;font-size:15px}#water b{font-size:40px;line-height:48px;font-weight:600;display:block}
+.fills::before{content:'';position:absolute;left:0;right:0;bottom:0;height:100%;background:linear-gradient(90deg,#0b3358e6,#105596e6);transform:translateY(calc(100% - var(--fill,0%)));transition:transform 500ms var(--out)}
+.amount{flex:1;font-size:15px;overflow:hidden}.amount b{font-size:40px;line-height:48px;font-weight:600;display:block}
 .meter{margin-bottom:4px;font-size:14px;line-height:20px}.meter div{display:flex;justify-content:space-between}
 .meter i{display:block;height:8px;border-radius:4px;background:#081c38;overflow:hidden;margin-top:3px}
 .meter i::before{content:'';display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#405f7d,#4f9fe6);transform-origin:left;transform:scaleX(var(--v,0));transition:transform 700ms var(--out)}
 .empty{color:var(--dim)}
-#d-add{height:44px;border-radius:12px;font-size:14px;margin-top:8px}
+.tile form input{height:44px;border-radius:12px;font-size:14px;margin-top:8px}
+.tile h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile textarea{flex:1;min-height:0;width:100%;resize:none;border:0;border-radius:12px;background:#030a1d99;padding:10px 12px;font-size:14px;line-height:20px;user-select:text;scrollbar-width:thin;scrollbar-color:#105596 transparent}
+.tile textarea::placeholder{color:var(--dim)}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;align-content:start}
+.links button{height:44px;border-radius:12px;background:#0d3a6b;padding:0 12px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.links button:hover{background:#105596}
+/* arranging: every card gets a cover to drag it by, with its buttons */
+.tools{display:none;position:absolute!important;inset:0;z-index:2;border-radius:inherit;background:#020619d9;box-shadow:inset 0 0 0 1.5px #4f9fe6;padding:14px 16px;flex-direction:column;justify-content:space-between;cursor:grab;touch-action:none;font-weight:600}
+.arrange .tools{display:flex}.arrange .tile>h3{visibility:hidden}.arrange #d-prayers{opacity:.25}
+#e-cancel{position:absolute;top:0;right:4px;height:32px}
+.tools p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tools div{display:flex;flex-wrap:wrap;gap:4px}
+.tools button{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#0d3a6b}.tools button:hover{background:#1f67ab}.tools button:disabled{opacity:.35;pointer-events:none}.tools svg{width:20px;height:20px}
+[data-card=prayers] .tools{flex-direction:row;align-items:center;border-radius:16px}
+.held{z-index:5;pointer-events:none;opacity:.85}.held .tools{cursor:grabbing;background:#0b3358e6}
+.drop .tools{background:#105596d9;box-shadow:inset 0 0 0 3px #fff}
+#d-shelf{display:none;margin-top:8px;text-shadow:var(--ink);font-size:14px;line-height:20px}.arrange #d-shelf{display:block}
+#d-shelf>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}#d-shelf .pill{height:44px;display:flex;align-items:center;gap:8px}#d-shelf svg{width:16px;height:16px}
 .cut{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--dim);flex:none}.cut:hover{background:#213f5e;color:#fff}.cut svg{width:16px;height:16px}
 [aria-pressed=true] .name{text-decoration:line-through;color:var(--dim)}
 /* changing one part of it */
@@ -127,10 +145,12 @@ button.item:hover{background:#0d3a6b}
 select{font:inherit;color:inherit;width:100%;border:1.5px solid #405f7d;background:#030a1d;color-scheme:dark}
 input{color-scheme:dark}
 .fields .row{grid-column:span 6;margin:0;height:52px}
-.line{grid-column:span 6;display:grid;grid-template-columns:1fr 130px 40px;gap:8px;align-items:center}
+.line{grid-column:span 6;display:grid;grid-template-columns:1fr 130px 40px;gap:8px;align-items:center}.line.to{grid-template-columns:2fr 3fr 40px}
 .days{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}
 .days button{height:36px;border-radius:10px;background:#020619;font-size:14px;box-shadow:inset 0 0 0 1.5px #105596}.days [aria-pressed=true]{background:#105596}
 .add{grid-column:span 6;height:44px;border-radius:12px;background:#0d3a6b}.add:hover{background:#105596}
+.kind{grid-column:span 3;height:64px;border-radius:14px;padding:0 14px;text-align:left;background:#030a1dd9;box-shadow:inset 0 0 0 1px #4c6a8644;font-size:13px;line-height:18px;color:var(--dim)}.kind:hover{background:#0d3a6b}.kind b{display:block;font-size:15px;line-height:20px;font-weight:600;color:var(--tx)}
+.delete{grid-column:span 6;height:44px;border-radius:12px;box-shadow:inset 0 0 0 1.5px #405f7d}.delete:hover,.delete.sure{background:#34526c}
 .hint{grid-column:span 6;font-size:13px;line-height:18px}
 #e-error{color:#e3ecf6;font-size:14px;line-height:20px;grid-column:span 6}
 /* a reminder */
@@ -178,17 +198,18 @@ input{color-scheme:dark}
 <div class="g set" id="pairing"><img id="qr" alt="QR code for the phone page"><div>Scan this with the phone's camera, <span id="where"></span>. The phone will warn about the certificate, which is expected here. Check that the address is <span id="url"></span><div id="code"></div>Works once, for 3 minutes.</div></div>
 <div class="g" id="ask" role="alertdialog" aria-labelledby="q" aria-describedby="details"><div id="text" tabindex="0"><h3 id="q"></h3><p id="details"></p></div><div class="split"><button id="no">Don't allow</button><button id="yes"><span>Allow</span></button></div></div>
 <div class="g" id="dash">
-<div class="top"><div><h2 id="d-date"></h2><p id="d-hijri"></p></div><div><h2 class="num" id="d-next"></h2><p><button id="d-place" data-edit="prayers"></button></p></div></div>
-<div id="d-prayers"></div>
-<div class="tiles">
-<section class="tile" id="water"><h3>Water<button class="edit" data-edit="water" aria-label="Change water" title="Change water"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="amount"><b class="num" id="d-ml"></b><span id="d-goal"></span></div><div class="pair2"><button class="big" id="d-drink"></button><button class="edit" id="d-undo" aria-label="Take back the last glass" title="Take back the last glass"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg></button></div></section>
-<section class="tile"><h3>Meals and walks<button class="edit" data-edit="meals" aria-label="Change meals and walks" title="Change meals and walks"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="scroll" id="d-meals"></div></section>
-<section class="tile"><h3>Vitamins<button class="edit" data-edit="vitamins" aria-label="Change vitamins" title="Change vitamins"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="scroll" id="d-vitamins"></div></section>
-<section class="tile"><h3><span id="d-workout"></span><button class="edit" data-edit="workout" aria-label="Change workout and bedtime" title="Change workout and bedtime"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="scroll" id="d-exercises"></div><div class="pair2"><button class="big" id="d-trained"></button></div></section>
-<section class="tile"><h3>To do</h3><div class="scroll" id="d-todos"></div><form id="d-form"><input id="d-add" aria-label="Add something to do" placeholder="Add something to do" maxlength="200" autocomplete="off"></form></section>
-<section class="tile"><h3>This PC</h3><div id="d-pc"></div></section>
-</div></div>
-<div class="g set" id="edit"><h2 id="e-title"></h2><form class="fields" id="e-form"></form></div>
+<div class="top"><div><h2 id="d-date"></h2><p id="d-hijri"></p></div><div id="d-right"><h2 class="num" id="d-next"></h2><p><button id="d-place" data-edit="prayers"></button></p></div><button class="pill" id="d-custom"></button></div>
+<div class="tiles" id="d-cards">
+<section data-card="prayers" aria-label="Prayers"><div id="d-prayers"></div></section>
+<section class="tile fills" id="water" data-card="water"><h3>Water<button class="edit" data-edit="water" aria-label="Change water" title="Change water"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="amount"><b class="num" id="d-ml"></b><span id="d-goal"></span></div><div class="pair2"><button class="big" id="d-drink"></button><button class="edit" id="d-undo" aria-label="Take back the last glass" title="Take back the last glass"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/></svg></button></div></section>
+<section class="tile" data-card="meals"><h3>Meals and walks<button class="edit" data-edit="meals" aria-label="Change meals and walks" title="Change meals and walks"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="scroll" id="d-meals"></div></section>
+<section class="tile" data-card="vitamins"><h3>Vitamins<button class="edit" data-edit="vitamins" aria-label="Change vitamins" title="Change vitamins"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="scroll" id="d-vitamins"></div></section>
+<section class="tile" data-card="workout"><h3><span id="d-workout"></span><button class="edit" data-edit="workout" aria-label="Change workout and bedtime" title="Change workout and bedtime"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg></button></h3><div class="scroll" id="d-exercises"></div><div class="pair2"><button class="big" id="d-trained"></button></div></section>
+<section class="tile" data-card="todos"><h3>To do</h3><div class="scroll" id="d-todos"></div><form id="d-form"><input id="d-add" aria-label="Add something to do" placeholder="Add something to do" maxlength="200" autocomplete="off"></form></section>
+<section class="tile" data-card="pc"><h3>This PC</h3><div id="d-pc"></div></section>
+</div>
+<div id="d-shelf"></div></div>
+<div class="g set" id="edit"><h2 id="e-title"></h2><button class="pill" id="e-cancel">Cancel</button><form class="fields" id="e-form"></form></div>
 <div class="g" id="remind" role="alertdialog" aria-labelledby="r-title" aria-describedby="r-detail"><div id="r-text"><h3 id="r-title"></h3><p id="r-detail"></p></div><div class="split"><button id="r-later">In 10 minutes</button><button id="r-yes"></button></div></div>
 <button id="main"></button>
 </div>
@@ -197,6 +218,7 @@ input{color-scheme:dark}
 const $=id=>document.getElementById(id),al=$('al'),cv=$('c'),g=cv.getContext('2d'),field=$('cmd'),root=document.documentElement;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICONS={wave:'M4 12h1M8 8v8M12 5v14M16 8v8M19 12h1',mic:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3',micoff:'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3M4 3l16 18',send:'M12 19V5M6 11l6-6 6 6',stop:'M7 7h10v10H7z',check:'M5 12.5l4.5 4.5L19 7.5',cross:'M7 7l10 10M17 7L7 17'};
+const DRAW={pen:'M5 19l1-4L16.5 4.5l3 3L9 18z',before:'M15 6l-6 6 6 6',after:'M9 6l6 6-6 6',wide:'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',high:'M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4',hide:'M4 12s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6zM5 19L19 5',plus:'M12 5v14M5 12h14',undo:'M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2'};
 for(const [n,d] of Object.entries(ICONS)){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.dataset.i=n;s.innerHTML=`<path d="${d}"/>`;$('main').append(s)}
 const LABEL={wave:'Open Alfred',mic:'Talk',micoff:'The microphone is off. Talk once',send:'Send',stop:'Stop',check:'Done',cross:'Not done'};
 const WORD={starting:'Starting',listening:'Listening',heard:'Got it',thinking:'Thinking',acting:'Working',speaking:'Speaking'};
@@ -228,8 +250,8 @@ if(s==='approval')return[460,$('text').offsetHeight+88,30];if(s==='reminder')ret
 if(s==='dash')return[$('dash').offsetWidth+32,$('dash').offsetHeight+96,30];
 return[600,$(s).offsetHeight+16+80,30]}
 function setIcon(){
-const want=state==='dash'?(['listening','heard','thinking','acting','speaking'].includes(act)?'stop':act==='done'?'check':act==='bad'?'cross':micOpen?'mic':'micoff'):state==='idle'||state==='starting'?'wave':state==='open'?(field.value.trim()?'send':voice==='speaking'?'stop':micOpen?'mic':'micoff'):state==='bad'?'cross':busy(state)&&state!=='done'?'stop':'check';
-if(want!==icon){icon=want;$('main').querySelectorAll('svg').forEach(s=>s.classList.toggle('on',s.dataset.i===want));$('main').ariaLabel=$('main').title=LABEL[want]}}
+const want=state==='dash'?(arranging&&!busy(act)?'check':['listening','heard','thinking','acting','speaking'].includes(act)?'stop':act==='done'?'check':act==='bad'?'cross':micOpen?'mic':'micoff'):state==='idle'||state==='starting'?'wave':state==='open'?(field.value.trim()?'send':voice==='speaking'?'stop':micOpen?'mic':'micoff'):state==='bad'||state==='edit'&&part==='new'?'cross':busy(state)&&state!=='done'?'stop':'check';
+if(want!==icon){icon=want;$('main').querySelectorAll('svg').forEach(s=>s.classList.toggle('on',s.dataset.i===want));$('main').ariaLabel=$('main').title=state==='edit'&&want==='cross'?'Cancel':LABEL[want]}}
 
 /* Only this part of the screen belongs to Alfred. Clicks anywhere else go to the app underneath. */
 let box=null;
@@ -273,7 +295,7 @@ function on(e){
 switch(e.kind){
 case'used':used=e.used;return;
 case'level':level=e.level;return;
-case'window':isOpen=e.open;if(!e.open||onDash())panel='open';if(e.focus&&state==='open')field.focus();break;
+case'window':isOpen=e.open;if(!e.open){keepNotes();arranging=false}if(!e.open||onDash())panel='open';if(e.focus&&state==='open')field.focus();break;
 case'dashboard':isOpen=true;if(panel!=='edit')panel='dash';break;
 case'day':if(state==='dash')load_day();return;
 case'reminder':reminder=e;$('r-title').textContent=e.title;$('r-detail').textContent=e.detail;$('r-yes').textContent=e.yes;$('r-later').hidden=!e.later;reminderAt=performance.now();
@@ -305,7 +327,7 @@ $('main').onclick=()=>{if(moved)return;
 if(state==='idle'||state==='starting')bridge.open();
 else if(state==='open'){if(field.value.trim())send();else if(voice==='speaking')bridge.stop();else bridge.talk()}
 else if(state==='more')save(()=>go('settings'));
-else if(state==='dash'){if(icon==='stop')bridge.stop();else bridge.talk()}
+else if(state==='dash'){if(arranging&&icon==='check')arrange(false);else if(icon==='stop')bridge.stop();else bridge.talk()}
 else if(state==='edit')saveDay();
 else if(PANELS.includes(state))back();
 else if(icon==='stop')bridge.stop()};
@@ -318,7 +340,7 @@ $('no').onclick=()=>ask&&bridge.answer(ask,false);$('yes').onclick=()=>ask&&$('y
 $('jobs').onwheel=e=>{e.preventDefault();scrollJobs(Math.sign(e.deltaY));stay()};
 $('jobs').onkeydown=e=>{const by={ArrowDown:1,ArrowUp:-1}[e.key];if(by){e.preventDefault();scrollJobs(by)}};
 onmousemove=onkeyup=stay;
-onkeydown=e=>{if(e.key==='Escape'&&PANELS.includes(state))state==='open'||state==='dash'?bridge.close():back()};
+onkeydown=e=>{if(e.key==='Escape'&&PANELS.includes(state))state==='dash'&&arranging?arrange(false):state==='open'||state==='dash'?bridge.close():back()};
 oncontextmenu=e=>e.preventDefault();
 
 const flip=(id,on)=>$(id).ariaChecked=String(on),checked=id=>$(id).ariaChecked==='true';
@@ -330,18 +352,18 @@ for(const id of ['s-listen','s-speak','s-phone'])$(id).onclick=()=>{flip(id,!che
 for(const [id,away] of [['s-pair',false],['s-away',true]])$(id).onclick=()=>bridge.pair(away,json=>{$('where').textContent=away?'with Tailscale turned on there':'on the same Wi-Fi';const p=JSON.parse(json);if(p.error)$('error').textContent=p.error;else{$('qr').src=p.qr;$('url').textContent=p.url;$('code').textContent=p.code;panel='pairing'}show()});
 
 /* --- the dashboard --- */
-let day=null,seconds;
+let day=null,seconds,bringUp='';
 const make=(tag,cls,text,...more)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;e.append(...more);return e};
 const pic=d=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML=`<path d="${d}"/>`;return s};
 const tick=()=>make('span','tick',null,pic(ICONS.check));
 const left=until=>{const s=Math.max(0,Math.ceil(until-Date.now()/1000)),h=Math.floor(s/3600),two=n=>String(n).padStart(2,'0');return(h?h+':'+two(Math.floor(s/60)%60):Math.floor(s/60))+':'+two(s%60)};
 /* redraw a list, but keep the keyboard where it was */
-function fill(id,rows,empty){const key=document.activeElement?.dataset?.key,had=key&&$(id).contains(document.activeElement);$(id).replaceChildren(...(rows.length?rows:[make('p','empty',empty)]));if(had)$(id).querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus()}
+function fill(id,rows,empty){const box=typeof id==='string'?$(id):id,key=document.activeElement?.dataset?.key,had=key&&box.contains(document.activeElement),at=box.scrollTop;box.replaceChildren(...(rows.length?rows:[make('p','empty',empty)]));box.scrollTop=at;if(had)box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({preventScroll:true})}
 function button(cls,key,what,id,...inside){const b=make('button',cls,null,...inside);b.dataset.key=key;b.onclick=()=>bridge.mark(what,id);return b}
 function toggle(cls,key,what,id,done,...inside){const b=button(cls,key,what,id,...inside);b.ariaPressed=String(done);return b}
 function load_day(){bridge.day(json=>{day=JSON.parse(json);show_day()})}
 function show_day(){
-const d=day;$('d-date').textContent=d.date;$('d-hijri').textContent=d.hijri;$('d-place').textContent=d.place||'Choose your city';
+const d=day;show_cards();$('d-date').textContent=d.date;$('d-hijri').textContent=d.hijri;$('d-place').textContent=d.place||'Choose your city';
 fill('d-prayers',d.prayers.map(p=>{const words=make('span','');words.append(make('b','',p.name),p.time);const next=d.next?.id===p.id?' next':'';
 return p.counts?toggle('prayer'+next,p.id,'prayer',p.id,p.done,words,tick()):make('div','prayer',null,words)}),'Choose your city to see the prayer times.');
 const w=d.water;$('d-ml').textContent=w.ml+' ml';$('d-goal').textContent=w.ml>=w.goal?`Goal of ${w.goal} ml reached`:`of ${w.goal} ml`;$('d-drink').textContent=`Drank ${w.glass} ml`;$('water').style.setProperty('--fill',Math.min(100,100*w.ml/w.goal)+'%');$('d-undo').hidden=!w.ml;
@@ -352,20 +374,77 @@ const k=d.workout,at=k.text.indexOf(':'),name=at<0?k.text:k.text.slice(0,at),lis
 $('d-workout').textContent=k.text?'Workout: '+name.trim():'Workout';
 fill('d-exercises',[...list.map(x=>make('div','',x)),...(k.text?[]:[make('p','empty',k.planned?'Rest day.':'Add your weekly schedule with the pencil.')]),...(k.text&&k.time||d.bedtime?[make('p','empty',[k.text&&k.time&&'At '+k.time,d.bedtime&&'Bedtime '+d.bedtime].filter(Boolean).join(', '))]:[])],'');
 $('d-trained').hidden=!k.text;$('d-trained').textContent=k.done?'Done for today':'Finished';
-fill('d-todos',d.todos.map(t=>{const b=toggle('item',t.id,'todo',t.id,t.done,tick(),make('span','name',t.text)),x=button('cut','x'+t.id,'remove_todo',t.id,pic(ICONS.cross));x.ariaLabel=x.title='Remove '+t.text;const e=make('div','item',null,b,x);e.style.padding=0;return e}),'Nothing to do.');
-if(state==='dash')place();count();clearInterval(seconds);seconds=setInterval(count,1000)}
+fill('d-todos',d.todos.map(t=>listed(t,'todo','remove_todo','')),'Nothing to do.');
+if(state==='dash')place();if(bringUp&&built[bringUp]?.isConnected){built[bringUp].scrollIntoView({block:'nearest'});bringUp=''}count();clearInterval(seconds);seconds=setInterval(count,1000)}
 const GB=1024**3,METERS={cpu:'Processor',ram:'Memory',gpu:'Graphics card',vram:'Graphics memory'};
 for(const [id,name] of Object.entries(METERS)){const e=make('div','meter',null,make('div','',null,make('span','',name),make('span','num','')),make('i'));e.id='m-'+id;$('d-pc').append(e)}
 $('d-pc').append(make('p','empty'));
 function count(){ // every second, only while the dashboard is on screen
 if(state!=='dash'){if(!onDash())clearInterval(seconds);return}
 if(day.next){if(day.next.at<=Date.now()/1000)return load_day();$('d-next').textContent=`${day.next.name} in ${left(day.next.at)}`}else $('d-next').textContent='';
-for(const b of $('d-meals').querySelectorAll('[data-until]')){if(b.dataset.until<=Date.now()/1000)return load_day();b.textContent=left(b.dataset.until)}
-bridge.readings(json=>{const r=JSON.parse(json),set=(id,share,text)=>{$('m-'+id).hidden=share===undefined;if(share!==undefined){$('m-'+id).style.setProperty('--v',share);$('m-'+id).firstChild.lastChild.textContent=text}},of=p=>p&&`${(p[0]/GB).toFixed(1)} of ${(p[1]/GB).toFixed(1)} GB`;
+for(const e of $('d-cards').querySelectorAll('[data-at]'))until_date(e);
+for(const b of $('d-cards').querySelectorAll('[data-until]')){if(b.dataset.until<=Date.now()/1000)return load_day();b.textContent=left(b.dataset.until)}
+if(shows('pc'))bridge.readings(json=>{const r=JSON.parse(json),set=(id,share,text)=>{$('m-'+id).hidden=share===undefined;if(share!==undefined){$('m-'+id).style.setProperty('--v',share);$('m-'+id).firstChild.lastChild.textContent=text}},of=p=>p&&`${(p[0]/GB).toFixed(1)} of ${(p[1]/GB).toFixed(1)} GB`;
 set('cpu',r.cpu/100,r.cpu+'%');set('ram',r.ram[0]/r.ram[1],of(r.ram));set('gpu',r.gpu===undefined?undefined:r.gpu/100,r.gpu+'%'+(r.heat?`, ${r.heat}\u00b0C`:''));set('vram',r.vram&&r.vram[0]/r.vram[1],of(r.vram));
 $('d-pc').lastChild.textContent=[...r.drives.map(([l,free])=>`${l}: ${Math.round(free/GB)} GB free`),`on for ${Math.floor(r.on/3600)} h ${Math.floor(r.on/60)%60} min`].join(', ')})}
 $('d-drink').onclick=()=>bridge.mark('water',String(day.water.glass));$('d-undo').onclick=()=>bridge.mark('water','-1');$('d-trained').onclick=()=>bridge.mark('workout','');
 $('d-form').onsubmit=e=>{e.preventDefault();const v=$('d-add').value.trim();if(v){$('d-add').value='';bridge.mark('add_todo',v)}};
+
+const BUILT={prayers:1,water:1,meals:1,vitamins:1,workout:1,todos:1,pc:1};
+/* --- the cards: which ones, in what order, and the user's own --- */
+let arranging=false;const built={};
+const shows=id=>day?.cards.some(c=>c.id===id&&c.shown);
+for(const e of $('d-cards').children){built[e.dataset.card]=e;e.append(tools(e.dataset.card))}
+function listed(t,tick_it,remove_it,prefix){const b=toggle('item',prefix+t.id,tick_it,prefix+t.id,t.done,tick(),make('span','name',t.text)),x=button('cut','x'+prefix+t.id,remove_it,prefix+t.id,pic(ICONS.cross));x.ariaLabel=x.title='Remove '+t.text;const e=make('div','item',null,b,x);e.style.padding=0;return e}
+function small(cls,name,icon,act){const b=make('button',cls,null,pic(icon));b.type='button';b.ariaLabel=b.title=name;b.onclick=act;return b}
+/* the days until a date, or the time when it is less than a day away */
+function until_date(e){const at=+e.dataset.at,now=Date.now()/1000,timed=e.dataset.timed==='true',start=t=>{const d=new Date(t*1000);d.setHours(0,0,0,0);return d},days=Math.round((start(at)-start(now))/864e5);
+const text=timed&&at>now&&at-now<86400?left(at):days===0?'Today':days===1?'Tomorrow':days===-1?'Yesterday':days>0?days+' days':-days+' days ago';if(e.textContent!==text)e.textContent=text}
+/* each kind builds its fixed parts once and returns how to refresh them, so typing is never interrupted */
+const amount=()=>{const big=make('b','num'),under=make('span');return[make('div','amount',null,big,under),big,under]};
+const BODY={
+checklist(e,id){const list=make('div','scroll');e.append(list);return c=>fill(list,c.items.map(i=>toggle('item',id+i.id,'checklist',id+':'+i.id,i.done,tick(),make('span','name',i.name),make('small','',i.time))),c.planned?'Nothing on it today.':'Add lines with the pencil. They start again every day.')},
+counter(e,id){e.classList.add('fills');const [box,big,under]=amount(),add=make('button','big'),undo=small('edit','Take back the last one',DRAW.undo,()=>bridge.mark('counter.undo',id));add.onclick=()=>bridge.mark('counter',id+':');e.append(box,make('div','pair2',null,add,undo));
+return c=>{const unit=c.unit?' '+c.unit:'';big.textContent=c.total;under.textContent=c.goal?c.total>=c.goal?`Goal of ${c.goal}${unit} reached`:`of ${c.goal}${unit}`:`${c.unit} today`.trim();add.textContent=`Add ${c.step}${unit}`;undo.hidden=!c.total;e.style.setProperty('--fill',(c.goal?Math.min(100,100*c.total/c.goal):0)+'%')}},
+list(e,id){const list=make('div','scroll'),form=make('form'),i=Object.assign(make('input'),{placeholder:'Add to this list',maxLength:200,autocomplete:'off'});form.append(i);form.onsubmit=x=>{x.preventDefault();const v=i.value.trim();if(v){i.value='';bridge.mark('list.add',id+':'+v)}};e.append(list,form);
+return c=>{i.ariaLabel='Add to '+c.title;fill(list,c.items.map(t=>listed(t,'list.tick','list.remove',id+':')),'Nothing on it yet.')}},
+note(e,id){const t=Object.assign(make('textarea'),{maxLength:4000,placeholder:'Write anything here',spellcheck:false});let later;t.keep=()=>{if(t.unsaved){clearTimeout(later);t.unsaved=false;bridge.mark('note',id+':'+t.value)}};t.oninput=()=>{t.unsaved=true;clearTimeout(later);later=setTimeout(t.keep,600)};t.onblur=t.keep;e.append(t);
+return c=>{t.ariaLabel=c.title;if(!t.unsaved&&t.value!==c.text)t.value=c.text}},
+countdown(e){const [box,big,under]=amount();e.append(box);return c=>{big.dataset.at=c.at;big.dataset.timed=c.timed;until_date(big);under.textContent=new Date(c.at*1000).toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',...(c.timed?{hour:'numeric',minute:'2-digit',hour12:true}:{})})}},
+timer(e,id){const [box,big,under]=amount(),go=make('button','big');go.onclick=()=>bridge.mark('timer',id+':');e.append(box,make('div','pair2',null,go));
+return c=>{if(c.until)big.dataset.until=c.until;else delete big.dataset.until;big.textContent=c.until?left(c.until):c.minutes+' min';under.textContent=c.until?'Running':'I will tell you when it is over';go.textContent=c.until?'Stop':'Start'}},
+week(e){const list=make('div','scroll');e.append(list);return c=>{const lines=c.text.split(',').map(x=>x.trim()).filter(Boolean);fill(list,[...lines.map(x=>make('div','item',x)),...(lines.length?[]:[make('p','empty',c.planned?'Nothing planned for '+c.day+'.':'Add your week with the pencil.')]),...(lines.length&&c.time?[make('p','empty','At '+c.time)]:[])],'')}},
+links(e,id){const list=make('div','scroll links');e.append(list);return c=>fill(list,c.items.map(i=>{const b=make('button','',i.name);b.title=i.name;b.dataset.key=id+i.id;b.onclick=()=>bridge.openLink(id,i.id,error=>{if(error)tellResult(false,error)});return b}),'Add websites, folders or programs with the pencil.')}};
+function own_card(c){const e=make('section','tile'),name=make('span'),pen=small('edit','',DRAW.pen,null);pen.dataset.edit='card:'+c.id;e.dataset.card=c.id;e.append(make('h3','',null,name,pen));const refresh=BODY[c.type](e,c.id);e.append(tools(c.id));
+e.refresh=c=>{name.textContent=name.title=c.title;pen.ariaLabel=pen.title='Change '+c.title;refresh(c)};return e}
+function show_cards(){const want=[];
+for(const c of day.cards){if(!c.shown)continue;const e=built[c.id]??=own_card(c);e.style.setProperty('--wide',c.wide);e.classList.toggle('high',c.tall);if(c.own)e.refresh(c);want.push(e)}
+for(const id of Object.keys(built))if(!day.cards.some(c=>c.id===id))delete built[id];
+/* the hidden ones Alfred comes with stay in the page, because they are filled in by their id */
+const away=Object.keys(BUILT).filter(id=>!shows(id)).map(id=>built[id]),none=make('p','empty tile','There are no cards on your dashboard. Press Customize to add some.');none.hidden=want.length>0||arranging;
+for(const e of want)e.hidden=false;for(const e of away)e.hidden=true;
+const box=$('d-cards'),all=[...want,...away];box.querySelector(':scope>.empty')?.remove();if(all.length!==box.children.length||all.some((e,i)=>e!==box.children[i])){const had=document.activeElement,at=$('dash').scrollTop;box.replaceChildren(...all);$('dash').scrollTop=at;if(box.contains(had))had.focus({preventScroll:true})}
+want.forEach((e,i)=>{const c=day.cards.find(c=>c.id===e.dataset.card),t=e.querySelector(':scope>.tools');t.firstChild.textContent=c.title;const b=t.lastChild.children;b[0].disabled=!i;b[1].disabled=i===want.length-1;
+b[2].hidden=b[3].hidden=c.id==='prayers';b[2].ariaLabel=b[2].title=`Width: ${c.wide} of 3`;b[3].ariaLabel=b[3].title=c.tall?'Make it lower':'Make it higher';b[4].hidden=c.id==='todos'||c.id==='pc'});
+$('dash').classList.toggle('arrange',arranging);for(const e of want)for(const x of e.children)if(!x.classList.contains('tools'))x.inert=arranging;
+$('d-right').hidden=!shows('prayers');$('d-custom').replaceChildren(pic(arranging?ICONS.check:DRAW.pen),arranging?'Done':'Customize');
+const hidden=day.cards.filter(c=>!c.shown),add=make('button','pill walk',null,pic(DRAW.plus),'Add a card');add.dataset.key='add';add.onclick=()=>edit('new');
+fill('d-shelf',[make('p','','Drag a card to move it, or use its arrows. A hidden card keeps what is in it, but does not remind you.'),make('div','',null,add,...hidden.map(c=>{const b=make('button','pill',null,pic(DRAW.plus),c.title);b.dataset.key='show'+c.id;b.ariaLabel='Show '+c.title;b.onclick=()=>move(c.id,l=>{l.find(x=>x.id===c.id).shown=true;l.push(...l.splice(l.findIndex(x=>x.id===c.id),1))});return b}))],'');
+box.append(none)}
+function arrange(on){arranging=on;show_day();setIcon();if(on)$('d-custom').focus({preventScroll:true})}
+$('e-cancel').onclick=back;
+$('d-custom').onclick=()=>arrange(!arranging);
+/* change the layout, and keep it */
+function move(id,change){const l=day.cards.map(({id,shown,wide,tall})=>({id,shown,wide,tall}));change(l);bridge.arrange(JSON.stringify(l))}
+function step(id,by){move(id,l=>{const seen=l.filter(c=>c.shown),other=seen[seen.findIndex(c=>c.id===id)+by];if(!other)return;const a=l.findIndex(c=>c.id===id),b=l.findIndex(c=>c.id===other.id);[l[a],l[b]]=[l[b],l[a]]})}
+function tools(id){const set=f=>()=>move(id,l=>f(l.find(c=>c.id===id))),t=make('div','tools',null,make('p'),make('div','',null,small('','Move earlier',DRAW.before,()=>step(id,-1)),small('','Move later',DRAW.after,()=>step(id,1)),small('','Width',DRAW.wide,set(c=>c.wide=c.wide%3+1)),small('','Height',DRAW.high,set(c=>c.tall=!c.tall)),small('','Change what is in it',DRAW.pen,()=>edit(id in BUILT?id:'card:'+id)),small('','Hide',DRAW.hide,set(c=>c.shown=false))));
+t.onpointerdown=e=>{if(e.button||e.target.closest('button'))return;const card=t.parentNode,x=e.clientX,y=e.clientY,from=$('dash').scrollTop;let over=null;t.setPointerCapture(e.pointerId);
+t.onpointermove=e=>{if(!card.classList.contains('held')&&Math.hypot(e.clientX-x,e.clientY-y)<6)return;card.classList.add('held');const d=$('dash'),r=d.getBoundingClientRect();d.scrollTop+=e.clientY<r.top+40?-14:e.clientY>r.bottom-40?14:0;
+card.style.transform=`translate(${e.clientX-x}px,${e.clientY-y+d.scrollTop-from}px)`;const on=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-card]');over?.classList.remove('drop');over=on&&on!==card?on:null;over?.classList.add('drop')};
+const end=drop=>{t.onpointermove=t.onpointerup=t.onpointercancel=null;card.classList.remove('held');card.style.transform='';over?.classList.remove('drop');
+if(drop&&over){const to=over.dataset.card;move(id,l=>{const a=l.findIndex(c=>c.id===id),b=l.findIndex(c=>c.id===to);l.splice(b,0,...l.splice(a,1))})}};
+t.onpointerup=()=>end(true);t.onpointercancel=()=>end(false)};return t}
+function keepNotes(){for(const t of $('d-cards').querySelectorAll('textarea'))t.keep()}
 
 /* --- changing a part of it --- */
 let part='',extra={},fresh=0;
@@ -374,12 +453,32 @@ $('dash').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');i
 function entry(name,label,value,width,attrs={}){const i=Object.assign(document.createElement('input'),{name,value:value??'',autocomplete:'off'},attrs),l=make('label',width||'',label);l.append(i);return l}
 function choose(name,label,options,value,width){const s=make('select');s.name=name;for(const [v,t] of options)s.append(new Option(t,v,false,v===value));const l=make('label',width||'',label);l.append(s);return l}
 function onoff(name,label,on){const b=make('button','row',label,make('span','sw'));b.type='button';b.role='switch';b.dataset.name=name;b.ariaChecked=String(on);b.onclick=()=>b.ariaChecked=String(b.ariaChecked!=='true');return b}
-function line(item,withDays){const e=make('div','line');e.dataset.id=item.id;const n=Object.assign(document.createElement('input'),{value:item.name,maxLength:60,placeholder:withDays?'Vitamin, for example D3 1000 IU':'Meal',ariaLabel:'Name'}),t=Object.assign(document.createElement('input'),{type:'time',value:item.time,ariaLabel:'Time'}),x=make('button','cut',null,pic(ICONS.cross));
+function line(item,withDays){const to='target' in item,e=make('div',to?'line to':'line');e.dataset.id=item.id;const n=Object.assign(document.createElement('input'),{value:item.name,maxLength:60,placeholder:to?'Name':part==='card'?'For example: stretch':withDays?'Vitamin, for example D3 1000 IU':'Meal',ariaLabel:'Name'}),t=Object.assign(document.createElement('input'),to?{value:item.target,maxLength:1000,placeholder:'youtube.com, or C:\\Users\\...',ariaLabel:'Website, file or folder',spellcheck:false}:{type:'time',value:item.time,ariaLabel:'Time'}),x=make('button','cut',null,pic(ICONS.cross));
 x.type='button';x.ariaLabel=x.title='Remove';x.onclick=()=>{e.remove();show()};e.append(n,t,x);
 if(withDays){const d=make('div','days');for(const i of [5,6,0,1,2,3,4]){const b=make('button','',WEEK[i].slice(0,3));b.type='button';b.dataset.day=i;b.ariaLabel=WEEK[i];b.ariaPressed=String(item.days.includes(i));b.onclick=()=>b.ariaPressed=String(b.ariaPressed!=='true');d.append(b)}e.append(d)}return e}
 function adder(text,withDays,item){const b=make('button','add',text);b.type='button';b.onclick=()=>{const e=line({id:'n'+Date.now()+fresh++,...item},withDays);b.before(e);show();e.scrollIntoView({block:'nearest'});e.firstChild.focus()};return b}
 const hint=text=>make('p','hint',text),number=(min,max)=>({type:'number',min,max,step:1});
-function edit(what){bridge.daySettings(json=>{const {config:c,methods,places}=JSON.parse(json),f=[];part=what;extra=places;
+/* the user's own cards: what each kind is for, what a new one starts with, and its form */
+const DAILY=[0,1,2,3,4,5,6],OWN={
+checklist:['Checklist','Habits to tick off every day',{items:[]},c=>[...c.items.map(i=>line(i,true)),adder('Add a line',true,{name:'',time:'',days:DAILY}),hint('Every line starts again each day. Give it a time to be reminded, or leave the time empty.')]],
+counter:['Counter','Pages, coffees, push-ups',{unit:'',step:1,goal:'',every:0,from:'09:00',to:'22:00'},c=>[entry('unit','What you count',c.unit,'',{maxLength:20,placeholder:'pages'}),entry('step','One press adds',c.step,'',{type:'number',min:.01,step:'any'}),entry('goal','Goal for a day',c.goal||'','',{type:'number',min:0,step:'any',placeholder:'No goal'}),entry('every','Remind every, minutes',c.every,'',number(0,720)),entry('from','First reminder',c.from,'',{type:'time'}),entry('to','Last reminder',c.to,'',{type:'time'}),hint('It starts at 0 every day. Put 0 minutes for no reminders.')]],
+list:['List','Shopping, films, ideas',{},()=>[hint('Add things on the card itself. What you tick off leaves the list the next day.')]],
+note:['Note','Anything you want to keep in sight',{},()=>[hint('Write on the card itself. It is saved while you type.')]],
+countdown:['Countdown','Days until an exam or a trip',{date:'',time:''},c=>[entry('date','Date',c.date,'w3',{type:'date'}),entry('time','Time, if it matters',c.time,'w3',{type:'time'}),hint('I will tell you when it is over: at that time, or at 9 in the morning without a time.')]],
+timer:['Timer','Study, cooking, a break',{minutes:25},c=>[entry('minutes','Minutes',c.minutes,'w3',number(1,600)),hint('Start it on the card, or say "Alfred, start the timer".')]],
+week:['Weekly plan','Classes, chores, what to cook',{text:['','','','','','',''],time:''},c=>[...[5,6,0,1,2,3,4].map(i=>entry('text:'+i,WEEK[i],c.text[i],'w6',{maxLength:300,placeholder:'Nothing'})),hint('Put a comma between things to show them on separate lines.'),entry('time','Remind me at',c.time,'w3',{type:'time'})]],
+links:['Shortcuts','Websites, folders and programs',{items:[]},c=>[...c.items.map(i=>line(i)),adder('Add a shortcut',false,{name:'',target:''}),hint('For a file or folder: hold Shift, right-click it in Explorer, choose Copy as path, and paste it here.')]]};
+let mine=null; // the card in the form: its id and kind
+const newId=()=>'c'+Date.now().toString(36)+fresh++;
+function own_form(card,isNew){const [name,,,fields]=OWN[card.type];mine={id:card.id,type:card.type};part='card';
+const f=[entry('title','Name of the card',card.title,'w6',{maxLength:40,placeholder:name}),...fields(card)];
+if(!isNew){const b=make('button','delete','Delete this card');b.type='button';b.onclick=()=>{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Press again to delete it and everything on it';return}bridge.removeCard(card.id);panel='dash';show()};f.push(b)}
+form((isNew?'New: ':'')+name,f)}
+function form(title,f){f.push(make('div','',''));f.at(-1).id='e-error';f.at(-1).role='alert';$('e-title').textContent=title;$('e-form').replaceChildren(...f);$('edit').scrollTop=0;panel='edit';show();setTimeout(()=>f[0].querySelector('input,select')?.focus({preventScroll:true}),30)}
+function edit(what){keepNotes();
+if(what==='new'){part='new';return form('What kind of card?',Object.entries(OWN).map(([type,[name,about,start]])=>{const b=make('button','kind',null,make('b','',name),about);b.type='button';b.onclick=()=>own_form({id:newId(),type,title:'',...structuredClone(start)},true);return b}))}
+bridge.daySettings(json=>{const {config:c,methods,places}=JSON.parse(json),f=[];part=what;extra=places;
+if(what.startsWith('card:')){const card=c.cards.find(x=>x.id===what.slice(5));if(card)own_form(card,false);return}
 if(what==='prayers'){
 const cities=Object.keys(places).map(p=>[p,p.split('/').pop().replaceAll('_',' ')+' ('+p.split('/')[0]+')']).sort((a,b)=>a[1].localeCompare(b[1]));if(!places[c.place])cities.unshift([c.place||'','My own position']);
 f.push(choose('place','City',cities,c.place,'w3'),choose('method','Calculation',methods.map(m=>[m,m]),c.method,'w3'),entry('latitude','Latitude',c.latitude,'w3',{type:'number',step:'any'}),entry('longitude','Longitude',c.longitude,'w3',{type:'number',step:'any'}),
@@ -391,20 +490,21 @@ if(what==='water')f.push(entry('water_goal','Goal for a day, ml',c.water_goal,'w
 if(what==='meals')f.push(...c.meals.map(m=>line(m)),adder('Add a meal',false,{name:'',time:'12:00'}),entry('walk_after','Remind me, minutes after the meal',c.walk_after,'w3',number(0,120)),entry('walk_minutes','Walk for, minutes',c.walk_minutes,'w3',number(1,120)),hint('The times are when you usually eat. Press "I ate" on the dashboard and the reminder follows the real meal instead.'));
 if(what==='vitamins')f.push(...c.vitamins.map(v=>line(v,true)),adder('Add a vitamin',true,{name:'',time:'09:00',days:[0,1,2,3,4,5,6]}));
 if(what==='workout')f.push(...[5,6,0,1,2,3,4].map(i=>entry('workout:'+i,WEEK[i],c.workout[i],'w6',{maxLength:300,placeholder:'Rest day'})),hint('Write a name, a colon, then the exercises. For example: Push: bench press 4x8, shoulder press 3x10, dips'),entry('workout_time','Workout reminder',c.workout_time,'w3',{type:'time'}),entry('bedtime','Bedtime reminder',c.bedtime,'w3',{type:'time'}),hint('Leave a time empty for no reminder.'));
-f.push(make('div','',''));f.at(-1).id='e-error';f.at(-1).role='alert';
-$('e-title').textContent={prayers:'Prayers',water:'Water',meals:'Meals and walks',vitamins:'Vitamins',workout:'Workout and bedtime'}[what];$('e-form').replaceChildren(...f);$('edit').scrollTop=0;panel='edit';show();setTimeout(()=>f[0].querySelector('input,select')?.focus({preventScroll:true}),30)})}
-function saveDay(){const out={},f=$('e-form');
-for(const i of f.elements){if(!i.name)continue;const [n,k]=i.name.split(':');if(k===undefined)out[n]=i.value;else if(n==='workout')(out.workout??=[])[k]=i.value;else(out[n]??={})[k]=i.value}
+form({prayers:'Prayers',water:'Water',meals:'Meals and walks',vitamins:'Vitamins',workout:'Workout and bedtime'}[what],f)})}
+function saveDay(){if(part==='new')return back();const out={},f=$('e-form');
+for(const i of f.elements){if(!i.name)continue;const [n,k]=i.name.split(':');if(k===undefined)out[n]=i.value;else if(n==='workout'||n==='text')(out[n]??=[])[k]=i.value;else(out[n]??={})[k]=i.value}
 for(const b of f.querySelectorAll('[data-name]'))out[b.dataset.name]=b.ariaChecked==='true';
-if(part==='meals'||part==='vitamins')out[part]=[...f.querySelectorAll('.line')].map(e=>({id:e.dataset.id,name:e.children[0].value,time:e.children[1].value,...(part==='vitamins'?{days:[...e.querySelectorAll('[data-day][aria-pressed=true]')].map(b=>+b.dataset.day)}:{})}));
+const lines=part==='meals'||part==='vitamins'?part:part==='card'&&(mine.type==='checklist'||mine.type==='links')?'items':'';
+if(lines)out[lines]=[...f.querySelectorAll('.line')].map(e=>({id:e.dataset.id,name:e.children[0].value,[part==='card'&&mine.type==='links'?'target':'time']:e.children[1].value,...(e.querySelector('.days')?{days:[...e.querySelectorAll('[data-day][aria-pressed=true]')].map(b=>+b.dataset.day)}:{})}));
 if(part==='prayers'&&extra[out.place]){const [la,lo]=extra[out.place];if(+out.latitude!==la||+out.longitude!==lo)out.place='My own position'}
-bridge.saveDay(JSON.stringify(out),error=>{$('e-error').textContent=error;if(!error)panel='dash';show();if(error)$('e-error').scrollIntoView({block:'nearest'})})}
+const isNew=part==='card'&&!day.cards.some(c=>c.id===mine.id),saved=error=>{$('e-error').textContent=error;if(!error)panel='dash';show();if(error)$('e-error').scrollIntoView({block:'nearest'});else if(isNew)bringUp=mine.id};
+if(part==='card')bridge.saveCard(JSON.stringify({...out,...mine}),saved);else bridge.saveDay(JSON.stringify(out),saved)}
 $('e-form').onsubmit=e=>{e.preventDefault();saveDay()};
 
 /* --- drag him anywhere; past the edge he resists, then springs back --- */
 const band=over=>over*.5*120/(120+over*.5);
 al.onpointerdown=e=>{moved=false;if(e.button===2)return bridge.menu();
-if(e.button||e.target.closest('input,button:not(#main),.side,.set,.split,#text,#jobs,.scroll')||state!=='idle'&&e.target.closest('#main'))return;
+if(e.button||e.target.closest('input,textarea,button:not(#main),.side,.set,.split,#text,#jobs,.scroll,.tools')||state!=='idle'&&e.target.closest('#main'))return;
 const x=e.clientX,y=e.clientY,r=parseFloat(al.style.right),b=parseFloat(al.style.bottom),X=innerWidth-al.offsetWidth-16,Y=innerHeight-al.offsetHeight-16;
 const lim=(v,max)=>v<16?16-band(16-v):v>max?max+band(v-max):v,hold=(v,max)=>Math.max(16,Math.min(max,v));
 const mv=e=>{if(!moved){if(Math.hypot(e.clientX-x,e.clientY-y)<6)return;moved=true;al.classList.add('drag');al.setPointerCapture(e.pointerId);clearTimeout(rest);clearTimeout(leave);box=null;bridge.area(0,0,innerWidth,innerHeight)}
