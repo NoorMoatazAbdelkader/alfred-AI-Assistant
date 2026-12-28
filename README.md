@@ -11,6 +11,17 @@ A voice and text assistant that floats over your Windows apps. The AI, the voice
 
 This downloads about 14 GB and puts a **Alfred** icon on the desktop.
 
+### RTX 50 cards
+
+On a newer card, such as an RTX 5060, the main voice does not start and Alfred speaks with a simpler backup voice. The rest works. To get the main voice, install a newer PyTorch after the setup (about 3.3 GB):
+
+1. Quit Alfred.
+2. In this folder, run:
+   `uv pip install --python .venv\Scripts\python.exe torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128`
+3. Start Alfred again.
+
+This has **not been tested on a real RTX 50 card yet**; please open an issue to say how it went. Running `setup.ps1` again puts the old version back, so repeat step 2 after an update. With 8 GB of graphics memory, the AI and the main voice do not fully fit together, so answers will be slower.
+
 ## Use
 
 | To | Do this |
