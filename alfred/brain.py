@@ -20,7 +20,8 @@ OLLAMA = "http://127.0.0.1:11434"
 MAX_STEPS = 10
 MAX_HISTORY = 20_000  # characters, so that it fits in num_ctx with the action list
 APPROVAL_SECONDS = 120
-KEEP = {"keep_alive": "30m", "options": {"num_ctx": 12288, "temperature": 0.2, "top_k": 20, "top_p": 0.95, "presence_penalty": 1.5}}
+SLEEP_SECONDS = 300  # without use, the AI and the voice then leave the graphics card
+KEEP = {"keep_alive": f"{SLEEP_SECONDS}s", "options": {"num_ctx": 12288, "temperature": 0.2, "top_k": 20, "top_p": 0.95, "presence_penalty": 1.5}}
 _http = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a proxy
 
 # The model keeps ending with these in spite of the prompt. Spoken, a question also opens the microphone for the answer.

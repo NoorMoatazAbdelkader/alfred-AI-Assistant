@@ -99,3 +99,32 @@ def test_misheard_prayer_names():
     assert heard("When is Asser, and Magreeb and Zor?") == "When is Asr, and Maghrib and Dhuhr?"
     for text in ("Close the door for dinner", "Open the folder on my desktop", "A finger or a burger", "Send the answer to her"):
         assert heard(text) == text
+
+
+def test_the_voice_leaves_the_graphics_card_and_comes_back(monkeypatch):
+    def voice(name):
+        return lambda text: (used.append(name), (np.sin(np.arange(24000) / 20).astype("float32"), 24000, BACKUP_TONE))[1]
+
+    def move(device):
+        moves.append(device)
+        if device == "cuda" and full:
+            raise RuntimeError("no room")
+    used, moves, full = [], [], False
+    monkeypatch.setattr(Speaker, "_load_backup", lambda self: voice("backup"))
+    speaker = Speaker(None)
+    speaker._voice = speaker._own = voice("own")
+    speaker._move = move
+    speaker.sound("Hello.")
+    speaker.sleep()
+    assert speaker.asleep and moves == ["cpu"]
+    speaker.sound("Drink water.")
+    assert not speaker.asleep and moves == ["cpu", "cuda"] and used == ["own", "own"]
+    full = True
+    speaker.sleep()
+    speaker.sound("Hello.")
+    speaker.sound("Hello.")
+    assert used[2:] == ["backup", "backup"] and moves[2:] == ["cpu", "cuda"]  # tried once, not for every sentence
+    full = False
+    speaker.sleep()
+    speaker.sound("Hello.")
+    assert used[-1] == "own"

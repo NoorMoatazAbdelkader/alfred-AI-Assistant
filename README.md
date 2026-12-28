@@ -73,7 +73,7 @@ Use the microphone on the phone's keyboard to dictate. Files you send from the p
 ## Good to know
 
 - Speech is English only.
-- With the AI and the voice, Alfred uses about 8.5 GB of graphics memory. Quit him before a heavy game. If the voice finds no room, he uses a simpler backup voice until the next start.
+- With the AI and the voice, Alfred uses about 8 GB of graphics memory. After 5 minutes without use he sleeps: that drops to about 0.3 GB, and the voice waits in 2.4 GB of normal memory. His name, the shortcuts and a phone still reach him; the first answer then takes 10 to 20 seconds longer. If the voice finds no room, he uses a simpler backup voice until he has slept.
 - The voice is `alfred/voice.wav`, spoken by Chatterbox Turbo. The sample was made from a written description, not from a real person.
 - Games in exclusive full screen hide the overlay. Use borderless window mode.
 - The local AI can be wrong and knows nothing recent. The jobs above the typing box show what was really done.

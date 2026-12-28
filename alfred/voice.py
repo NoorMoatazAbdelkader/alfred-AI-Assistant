@@ -1,4 +1,5 @@
 """Hearing and speaking, all on this PC. Sound is kept in memory only and never saved or sent."""
+import gc
 import hashlib
 import logging
 import queue
@@ -120,6 +121,7 @@ class Speaker:
         self._queue = queue.Queue()
         self._stop = threading.Event()
         self._voice, self._loading = None, threading.Lock()
+        self.asleep, self._own, self._move = False, None, lambda device: None
         threading.Thread(target=self._run, daemon=True).start()
 
     def load(self):
@@ -130,6 +132,23 @@ class Speaker:
                 except Exception:
                     logging.exception("The graphics card voice did not start, so the backup voice is used")
                     self._voice = self._load_backup()
+            if self.asleep:
+                self.asleep = False
+                try:
+                    self._move("cuda")
+                except RuntimeError:  # most likely a game took the graphics memory
+                    logging.exception("No room for the graphics card voice, so the backup voice is used until he has slept")
+                    self._voice = self._load_backup()
+            return self._voice
+
+    def sleep(self):
+        """Move the voice from the graphics card to normal memory. It is back in half a second; from disk takes 20."""
+        with self._loading:
+            self.asleep = True
+            self._voice = self._own or self._voice
+            self._move("cpu")
+            gc.collect()
+            torch.cuda.empty_cache()
 
     def _load_voice(self):
         from chatterbox.tts_turbo import ChatterboxTurboTTS  # takes seconds, and the window should not wait for it
@@ -138,7 +157,8 @@ class Speaker:
             snapshot_download(**VOICE_MODEL, local_dir=folder)
             (folder / "ready").touch()
         model = ChatterboxTurboTTS.from_local(folder, "cuda")
-        model.prepare_conditionals(VOICE_SAMPLE, norm_loudness=False)  # the file is at the right volume already
+        with torch.no_grad():  # or 300 MB for training stays on the graphics card
+            model.prepare_conditionals(VOICE_SAMPLE, norm_loudness=False)  # the file is at the right volume already
 
         # Only needed to learn the voice, and half a gigabyte of graphics memory. What stays is asked which card it is on.
         model.s3gen.tokenizer = torch.nn.Linear(1, 1).cuda()
@@ -148,8 +168,13 @@ class Speaker:
             torch.manual_seed(3)  # the same way of speaking every time
             return model.generate(text).numpy(), model.sr, VOICE_TONE
 
+        def move(device):
+            for part in (model.t3, model.s3gen, model.ve, model.conds):
+                part.to(device)
+
         speak("Yes?")  # the first time is slow
         torch.cuda.empty_cache()
+        self._own, self._move = speak, move
         return speak
 
     def _load_backup(self):
@@ -168,11 +193,11 @@ class Speaker:
     def sound(self, text):
         """Samples at VOICE_RATE, ending in one natural pause."""
         text = pronounced(text)
-        self.load()
+        voice = self.load()
         try:
-            x, rate, tone = self._voice(text)
+            x, rate, tone = voice(text)
         except RuntimeError:  # most likely a game took the graphics memory
-            logging.exception("The graphics card voice failed, so the backup voice is used until the next start")
+            logging.exception("The graphics card voice failed, so the backup voice is used until he has slept")
             self._voice = self._load_backup()
             x, rate, tone = self._voice(text)
         x = np.asarray(x, "float32").ravel()

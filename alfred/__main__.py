@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import threading
+import time
 from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -19,7 +20,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from . import prayers, remote, settings as store
-from .brain import Assistant, ModelError, warm
+from .brain import SLEEP_SECONDS, Assistant, ModelError, warm
 from .daily import Daily
 from .pc import Pc
 from .phone import Phone
@@ -255,6 +256,8 @@ class App(QObject):
         threading.Thread(target=self._start_up, daemon=True).start()
         self._clock = QTimer(self, interval=5000)
         self._clock.timeout.connect(self._check_reminders)
+        self._used = time.monotonic()
+        self._clock.timeout.connect(self._check_sleep)
         self._clock.start()
 
     def _start_up(self):
@@ -275,8 +278,18 @@ class App(QObject):
         if self.settings["listen"]:
             self.listener.listen_for_name(True)
 
-    def _warm_again(self):
-        """The AI leaves the graphics card after 30 quiet minutes; fetch it back while the user is still talking."""
+    def _check_sleep(self):
+        """The voice leaves the graphics card when nobody uses Alfred. Ollama does the same with the AI by itself."""
+        if self._work != "idle" or self._voice != "off" or self._asking:
+            self._used = time.monotonic()
+        elif not self.speaker.asleep and time.monotonic() - self._used > SLEEP_SECONDS:
+            threading.Thread(target=self.speaker.sleep, daemon=True).start()
+
+    def _wake(self):
+        """Fetch the AI and the voice back while the user is still talking or typing."""
+        self._used = time.monotonic()
+        threading.Thread(target=self.speaker.load, daemon=True).start()
+
         def run():
             try:
                 warm(self.settings["model"])
@@ -313,7 +326,7 @@ class App(QObject):
         elif kind == "voice":
             self._voice = text
             if text == "listening":
-                self._warm_again()
+                self._wake()
         elif kind == "approval":
             self._asking = True
         elif kind == "approval_done":
@@ -411,6 +424,7 @@ class App(QObject):
 
     def open(self):
         self.is_open, self._dashboard = True, False
+        self._wake()
         self._appear()
         self.view.activateWindow()
         self.view.setFocus()
@@ -440,6 +454,7 @@ class App(QObject):
             self.stop()
         else:
             self.speaker.stop()
+            self._wake()
             if not self._dashboard:  # that stays open, to show what changed
                 self.close()
             self.assistant.submit(text)
