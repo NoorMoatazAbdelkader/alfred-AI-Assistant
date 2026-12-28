@@ -169,12 +169,13 @@ input{color-scheme:dark}
 <button class="row" role="switch" id="s-speak">Speak aloud<span class="sw"></span></button>
 <button class="row" id="s-more">Phone and server<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
 <div class="g set" id="more">
-<button class="row" role="switch" id="s-phone">Allow connected phones on my home network<span class="sw"></span></button>
-<button class="row" id="s-pair">Connect a phone<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+<button class="row" role="switch" id="s-phone">Allow connected phones<span class="sw"></span></button>
+<button class="row" id="s-pair">Connect a phone at home<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+<button class="row" id="s-away">Connect a phone for anywhere, with Tailscale<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
 <div id="phones"></div>
 <div class="pair"><label>Home server, as name@address<input id="s-server" placeholder="sam@192.168.1.20" autocomplete="off" spellcheck="false"></label><label>SSH port<input id="s-port" inputmode="numeric" autocomplete="off"></label></div>
 <div id="error" role="alert"></div></div>
-<div class="g set" id="pairing"><img id="qr" alt="QR code for the phone page"><div>Scan this with the phone's camera, on the same Wi-Fi. The phone will warn about the certificate, which is expected here. Check that the address is <span id="url"></span><div id="code"></div>Works once, for 3 minutes.</div></div>
+<div class="g set" id="pairing"><img id="qr" alt="QR code for the phone page"><div>Scan this with the phone's camera, <span id="where"></span>. The phone will warn about the certificate, which is expected here. Check that the address is <span id="url"></span><div id="code"></div>Works once, for 3 minutes.</div></div>
 <div class="g" id="ask" role="alertdialog" aria-labelledby="q" aria-describedby="details"><div id="text" tabindex="0"><h3 id="q"></h3><p id="details"></p></div><div class="split"><button id="no">Don't allow</button><button id="yes"><span>Allow</span></button></div></div>
 <div class="g" id="dash">
 <div class="top"><div><h2 id="d-date"></h2><p id="d-hijri"></p></div><div><h2 class="num" id="d-next"></h2><p><button id="d-place" data-edit="prayers"></button></p></div></div>
@@ -326,7 +327,7 @@ $('phones').replaceChildren(...s.phones.map((n,i)=>{const e=document.createEleme
 function save(then,failed){bridge.save(JSON.stringify({listen:checked('s-listen'),speak:checked('s-speak'),server:$('s-server').value.trim(),server_port:$('s-port').value.trim(),phone_enabled:checked('s-phone')}),error=>{
 if(error){failed?.();panel='more'}$('error').textContent=error;if(!error)then?.();show()})}
 for(const id of ['s-listen','s-speak','s-phone'])$(id).onclick=()=>{flip(id,!checked(id));save(null,()=>flip(id,!checked(id)))};
-$('s-pair').onclick=()=>bridge.pair(json=>{const p=JSON.parse(json);if(p.error)$('error').textContent=p.error;else{$('qr').src=p.qr;$('url').textContent=p.url;$('code').textContent=p.code;panel='pairing'}show()});
+for(const [id,away] of [['s-pair',false],['s-away',true]])$(id).onclick=()=>bridge.pair(away,json=>{$('where').textContent=away?'with Tailscale turned on there':'on the same Wi-Fi';const p=JSON.parse(json);if(p.error)$('error').textContent=p.error;else{$('qr').src=p.qr;$('url').textContent=p.url;$('code').textContent=p.code;panel='pairing'}show()});
 
 /* --- the dashboard --- */
 let day=null,seconds;

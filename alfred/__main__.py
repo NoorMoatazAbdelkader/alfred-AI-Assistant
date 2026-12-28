@@ -150,10 +150,10 @@ class Bridge(QObject):
     def save(self, text):
         return self._app.save(json.loads(text))
 
-    @Slot(result=str)
-    def pair(self):
+    @Slot(bool, result=str)
+    def pair(self, away):
         try:
-            code = self._app.phone.new_code()
+            code = self._app.phone.new_code(away)
             self._app.settings["phone_enabled"] = True
             store.save(self._app.settings)
             return json.dumps(code)

@@ -1,13 +1,15 @@
-"""The phone link: an HTTPS page on the home network only, for paired phones only."""
+"""The phone link: an HTTPS page for paired phones only, on the home network and the user's own Tailscale network."""
 import asyncio
 import hashlib
 import hmac
 import ipaddress
+import logging
 import os
 import secrets
 import shutil
 import socket
 import ssl
+import subprocess
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -29,6 +31,9 @@ PAIR_TRIES = 5
 MAX_UPLOAD = 4 * 1024**3
 PAGE = Path(__file__).with_name("phone.html")
 COOKIE = "__Host-alfred"
+TAILSCALE = Path(os.path.expandvars(r"%ProgramFiles%\Tailscale\tailscale.exe"))
+TAILNET = ipaddress.ip_network("100.64.0.0/10")
+TAILNET_CHECK_SECONDS = 60
 
 
 def lan_address():
@@ -41,9 +46,23 @@ def lan_address():
     return address
 
 
-def certificate(address):
+def tailnet_address():
+    """This PC's address on the user's Tailscale network, or None. Only Tailscale itself is asked:
+    some internet providers hand out addresses from the same range."""
+    if not TAILSCALE.exists():
+        return None
+    try:
+        done = subprocess.run([TAILSCALE, "ip", "-4"], capture_output=True, text=True, timeout=10,
+                              creationflags=subprocess.CREATE_NO_WINDOW)
+        address = done.stdout.strip()
+        return address if done.returncode == 0 and ipaddress.ip_address(address) in TAILNET else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def certificate(address, name="phone"):
     """A self-signed certificate for this address, kept for about a year."""
-    cert_file, key_file = store.DATA / "phone.crt", store.DATA / "phone.key"
+    cert_file, key_file = store.DATA / f"{name}.crt", store.DATA / f"{name}.key"
     now = datetime.now(UTC)
     if cert_file.exists() and key_file.exists():
         cert = x509.load_pem_x509_certificate(cert_file.read_bytes())
@@ -52,8 +71,8 @@ def certificate(address):
                 and cert.not_valid_after_utc > now + timedelta(days=7):
             return cert_file, key_file
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Alfred on this home network")])
-    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+    owner = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Alfred on this PC")])
+    cert = (x509.CertificateBuilder().subject_name(owner).issuer_name(owner).public_key(key.public_key())
             .serial_number(x509.random_serial_number())
             .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=390))
             .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), False)
@@ -81,8 +100,8 @@ class Phone:
         self.settings = settings
         self.assistant = None  # set by the app
         self._fixed_address, self.port = address, port
-        self.address = None
-        self._loop = None
+        self.address = self.tailnet = None
+        self._loop = self._tailnet_site = None
         self._code, self._code_ends, self._tries = None, 0, 0
         self._files = {}
 
@@ -92,9 +111,6 @@ class Phone:
         if self._loop:
             return
         self.address = self._fixed_address or lan_address()
-        cert, key = certificate(self.address)
-        tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
-        tls.load_cert_chain(cert, key)
         app = web.Application(middlewares=[self._guard])
         app.add_routes([web.get("/", self._page), web.post("/api/pair", self._pair),
                         web.get("/api/events", self._events), web.post("/api/command", self._command),
@@ -104,26 +120,63 @@ class Phone:
         runner = web.AppRunner(app, access_log=None)
         loop.run_until_complete(runner.setup())
         try:
-            loop.run_until_complete(web.TCPSite(runner, self.address, self.port, ssl_context=tls).start())
+            loop.run_until_complete(self._site(runner, self.address).start())
         except OSError:
             loop.run_until_complete(runner.cleanup())
             loop.close()
             raise
-        self._loop, self._runner = loop, runner
+        self._loop, self._runner, self._joining = loop, runner, asyncio.Lock()
+        self._watch = loop.create_task(self._watch_tailnet())
         threading.Thread(target=loop.run_forever, daemon=True).start()
 
     def stop(self):
         if self._loop:
             loop, self._loop = self._loop, None
+            loop.call_soon_threadsafe(self._watch.cancel)
             asyncio.run_coroutine_threadsafe(self._runner.cleanup(), loop).result(70)
+            self.tailnet = self._tailnet_site = None
             loop.call_soon_threadsafe(loop.stop)
 
-    def new_code(self):
+    def _site(self, runner, address, name="phone"):
+        tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        tls.load_cert_chain(*certificate(address, name))
+        return web.TCPSite(runner, address, self.port, ssl_context=tls)
+
+    async def _watch_tailnet(self):
+        """Tailscale can start after Alfred, stop, or be installed later."""
+        while True:
+            await self._join_tailnet()
+            await asyncio.sleep(TAILNET_CHECK_SECONDS)
+
+    async def _join_tailnet(self):
+        async with self._joining:
+            address = await asyncio.to_thread(tailnet_address)
+            if address == self.tailnet:
+                return
+            if self._tailnet_site:
+                await self._tailnet_site.stop()
+            self.tailnet = self._tailnet_site = None
+            if address:
+                try:
+                    site = self._site(self._runner, address, "tailscale")
+                    await site.start()
+                    self.tailnet, self._tailnet_site = address, site
+                except OSError:
+                    logging.exception("The phone page could not start on Tailscale")
+
+    def new_code(self, away=False):
         """Allow one phone to pair in the next minutes. Returns the address, code and a QR picture."""
+        was_on = bool(self._loop)
         self.start()
+        if away:
+            asyncio.run_coroutine_threadsafe(self._join_tailnet(), self._loop).result(20)
+            if not self.tailnet:
+                if not was_on:
+                    self.stop()
+                raise OSError("Tailscale is not connected. Sign in to it with its icon next to the clock, then try again.")
         self._code = "".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(8))
         self._code_ends, self._tries = time.monotonic() + PAIR_SECONDS, 0
-        url = f"https://{self.address}:{self.port}/"
+        url = f"https://{self.tailnet if away else self.address}:{self.port}/"
         return {"url": url, "code": self._code, "qr": segno.make(f"{url}#{self._code}").svg_data_uri(scale=5, border=3)}
 
     def check(self):
@@ -144,9 +197,11 @@ class Phone:
 
     @web.middleware
     async def _guard(self, request, handler):
-        if not ipaddress.ip_address(request.remote).is_private:
-            raise web.HTTPForbidden(text="Home network only")
-        if request.host != f"{self.address}:{self.port}":  # stops other sites pointing a name at this address
+        here = request.transport.get_extra_info("sockname")[0]  # the address this phone came in on
+        remote = ipaddress.ip_address(request.remote)
+        if not (remote in TAILNET if here == self.tailnet else remote.is_private):
+            raise web.HTTPForbidden(text="Home network or Tailscale only")
+        if request.host != f"{here}:{self.port}":  # stops other sites pointing a name at this address
             raise web.HTTPForbidden(text="Wrong address")
         if request.method == "POST" and request.headers.get("X-Alfred") != "1":  # other sites cannot set this
             raise web.HTTPForbidden(text="Not from the Alfred page")

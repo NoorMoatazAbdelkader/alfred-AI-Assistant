@@ -57,8 +57,16 @@ Files arrive in `alfred-inbox` in your home folder on the server, in a new folde
 
 1. Windows blocks other devices by default. Run this once in PowerShell **as administrator**. It lets only your home network reach only this page:
    `New-NetFirewallRule -DisplayName "Alfred phone page" -Direction Inbound -Protocol TCP -LocalPort 8765 -RemoteAddress LocalSubnet -Action Allow`
-2. In Alfred, open Settings, **Phone and server**, **Connect a phone**, and scan the code, on the same Wi-Fi.
+2. In Alfred, open Settings, **Phone and server**, **Connect a phone at home**, and scan the code, on the same Wi-Fi.
 3. The phone warns about the certificate, because this PC made it itself. Check the address matches the one Alfred shows, then continue.
+
+To reach Alfred away from home, use [Tailscale](https://tailscale.com), a private network between your own devices. Nothing is opened to the internet.
+
+1. On this PC: `winget install Tailscale.Tailscale`, then sign in with its icon next to the clock.
+2. Install the Tailscale app on the phone and sign in with the same account.
+3. In Alfred, choose **Connect a phone for anywhere, with Tailscale**, and scan the code. The phone needs Tailscale turned on to reach that address.
+
+If Windows blocks it, repeat the firewall line above with `-RemoteAddress 100.64.0.0/10`. A home server in the same Tailscale network works too: enter its Tailscale name or address in Settings.
 
 Use the microphone on the phone's keyboard to dictate. Files you send from the phone arrive in `Downloads\From phone`. Remove a phone in the same place.
 
